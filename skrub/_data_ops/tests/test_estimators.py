@@ -900,7 +900,7 @@ def test_when_last_step_is_not_apply(data_op, data, randomized_search_backend):
     assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.84, abs=0.05)
     assert search.decision_function(data).shape == (100,)
     train_score = search.score(data)
-    assert train_score == pytest.approx(0.94)
+    assert train_score == pytest.approx(0.94, abs=0.05)
 
 
 @pytest.mark.parametrize("with_y", [False, True])

@@ -28,6 +28,11 @@ Bugfixes
   dataframe and ``y`` a numpy array. Random subsamples of pandas and polars
   objects now contain different rows than before.
   :pr:`2470` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- :func:`choose_float` and :func:`choose_int` with ``n_steps`` are now sampled
+  on their grid of ``n_steps`` values when the choices are made by optuna
+  (``backend="optuna"`` or ``make_learner(choose=trial)``). Previously the
+  grid was ignored and any value in the range could be sampled.
+  :pr:`PR_NUMBER` by :user:`Toma Stefan Ionescu <tomaionescu>`.
 
 Deprecations
 ------------

@@ -501,6 +501,20 @@ def test_make_learner_choose_optuna_trial():
     assert params(learner) == {"data_op__0": 0, "data_op__1": 13}
 
 
+def test_make_learner_choose_optuna_trial_n_steps():
+    # numeric choices with n_steps must be sampled on their grid
+    optuna = pytest.importorskip("optuna")
+
+    float_choice = skrub.choose_float(0.1, 10.0, log=True, n_steps=3)
+    int_choice = skrub.choose_int(10, 100, n_steps=4)
+    dop = skrub.as_data_op((float_choice, int_choice))
+    study = optuna.create_study(sampler=optuna.samplers.RandomSampler(seed=0))
+    for _ in range(10):
+        f, i = dop.skb.make_learner(choose=study.ask()).fit_transform({})
+        assert f in float_choice.grid
+        assert i in int_choice.grid
+
+
 @pytest.mark.parametrize(
     ("use_choose_from", "outcome_names"), [(False, None), (True, False), (True, True)]
 )
