@@ -341,30 +341,36 @@ def test_epoch_seconds_polars_nan():
     assert to_iso(out) == ["2022-01-01T00:00:00", None]
 
 
-def test_epoch_seconds_fit_transform_rejects_out_of_range_values(df_module):
-    col = df_module.make_column("ts", [1640995200, 1e20])
+@pytest.mark.parametrize("bad_value", [1e20, float("inf")])
+def test_epoch_seconds_fit_transform_rejects_out_of_range_values(
+    df_module, bad_value
+):
+    col = df_module.make_column("ts", [1640995200, bad_value])
     with pytest.raises(RejectColumn, match="seconds since epoch"):
         ToDatetime(epoch_seconds=True).fit_transform(col)
 
 
-def test_epoch_seconds_transform_coerces_bad_values(df_module):
+@pytest.mark.parametrize("bad_value", [1e20, float("inf")])
+def test_epoch_seconds_transform_coerces_bad_values(df_module, bad_value):
     encoder = ToDatetime(epoch_seconds=True)
     encoder.fit_transform(df_module.make_column("ts", [1640995200]))
 
-    out = encoder.transform(df_module.make_column("ts", [1640995200, 1e20]))
+    out = encoder.transform(df_module.make_column("ts", [1640995200, bad_value]))
     values = sbd.to_list(out)
     assert not pd.isna(values[0])
     assert pd.isna(values[1])
 
 
-def test_epoch_seconds_pandas_coerces_out_of_range_on_older_pandas(monkeypatch):
+def test_epoch_seconds_pandas_checks_bounds_before_conversion(monkeypatch):
     to_datetime = pd.to_datetime
 
     def old_pandas_to_datetime(values, unit, errors):
         if isinstance(values, pd.Series) and (values == 1e20).any():
-            raise OverflowError("Python int too large to convert to C long")
-        if values == 1e20:
-            raise pd.errors.OutOfBoundsDatetime("Out of bounds nanosecond timestamp")
+            return pd.Series(
+                [pd.Timestamp("1970-01-01")] * len(values),
+                index=values.index,
+                name=values.name,
+            )
         return to_datetime(values, unit=unit, errors=errors)
 
     monkeypatch.setattr("skrub._to_datetime.pd.to_datetime", old_pandas_to_datetime)
@@ -374,7 +380,7 @@ def test_epoch_seconds_pandas_coerces_out_of_range_on_older_pandas(monkeypatch):
     assert not pd.isna(out.iloc[0])
     assert pd.isna(out.iloc[1])
 
-    with pytest.raises(OverflowError, match="too large"):
+    with pytest.raises(pd.errors.OutOfBoundsDatetime):
         _epoch_seconds_to_datetime(col, strict=True)
 
 
