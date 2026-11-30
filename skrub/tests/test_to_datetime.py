@@ -334,7 +334,7 @@ def test_epoch_seconds_fractional(df_module):
 
 @skip_polars_installed_without_pyarrow
 def test_epoch_seconds_polars_nan():
-    import polars as pl
+    pl = pytest.importorskip("polars")
 
     col = pl.Series("ts", [1640995200.0, float("nan")])
     out = ToDatetime(epoch_seconds=True).fit_transform(col)
