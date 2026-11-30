@@ -84,25 +84,26 @@ def _convert_time_zone_polars(col, time_zone):
 
 
 @dispatch
-def _epoch_seconds_to_datetime(col):
+def _epoch_seconds_to_datetime(col, strict=True):
     raise_dispatch_unregistered_type(col, kind="Series")
 
 
 @_epoch_seconds_to_datetime.specialize("pandas", argument_type="Column")
-def _epoch_seconds_to_datetime_pandas(col):
-    return pd.to_datetime(col, unit="s")
+def _epoch_seconds_to_datetime_pandas(col, strict=True):
+    errors = "raise" if strict else "coerce"
+    return pd.to_datetime(col, unit="s", errors=errors)
 
 
 @_epoch_seconds_to_datetime.specialize("polars", argument_type="Column")
-def _epoch_seconds_to_datetime_polars(col):
+def _epoch_seconds_to_datetime_polars(col, strict=True):
     import polars as pl
 
     # Go through microseconds so that fractional seconds are preserved.
     return (
-        (col.cast(pl.Float64) * 1_000_000)
+        (col.cast(pl.Float64).fill_nan(None) * 1_000_000)
         .round(0)
-        .cast(pl.Int64)
-        .cast(pl.Datetime("us"))
+        .cast(pl.Int64, strict=strict)
+        .cast(pl.Datetime("us"), strict=strict)
     )
 
 
@@ -456,6 +457,9 @@ class ToDatetime(SingleColumnTransformer):
         """
         del y
 
+        if self.epoch_seconds and self.format is not None:
+            raise ValueError("format cannot be set when epoch_seconds=True.")
+
         self.all_outputs_ = [sbd.name(column)]
 
         column = _cast_date_objects(column)
@@ -466,7 +470,7 @@ class ToDatetime(SingleColumnTransformer):
             return column
         if self.epoch_seconds and _is_epoch_candidate(column):
             try:
-                as_datetime = _epoch_seconds_to_datetime(column)
+                as_datetime = _epoch_seconds_to_datetime(column, strict=True)
             except Exception as e:
                 raise RejectColumn(
                     f"Failed to convert column {sbd.name(column)!r} from "
@@ -511,8 +515,10 @@ class ToDatetime(SingleColumnTransformer):
             The input transformed to Datetime.
         """
         check_is_fitted(self, "format_")
+        if self.epoch_seconds and self.format is not None:
+            raise ValueError("format cannot be set when epoch_seconds=True.")
         if self.epoch_seconds and _is_epoch_candidate(column):
-            column = _epoch_seconds_to_datetime(column)
+            column = _epoch_seconds_to_datetime(column, strict=False)
         else:
             column = sbd.to_datetime(column, format=self.format_, strict=False)
         column = _convert_time_zone(column, self.output_time_zone_)

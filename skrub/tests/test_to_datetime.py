@@ -332,6 +332,36 @@ def test_epoch_seconds_fractional(df_module):
     )
 
 
+@skip_polars_installed_without_pyarrow
+def test_epoch_seconds_polars_nan():
+    import polars as pl
+
+    col = pl.Series("ts", [1640995200.0, float("nan")])
+    out = ToDatetime(epoch_seconds=True).fit_transform(col)
+    assert to_iso(out) == ["2022-01-01T00:00:00", None]
+
+
+def test_epoch_seconds_fit_transform_rejects_out_of_range_values(df_module):
+    col = df_module.make_column("ts", [1640995200, 1e20])
+    with pytest.raises(RejectColumn, match="seconds since epoch"):
+        ToDatetime(epoch_seconds=True).fit_transform(col)
+
+
+def test_epoch_seconds_transform_coerces_bad_values(df_module):
+    encoder = ToDatetime(epoch_seconds=True)
+    encoder.fit_transform(df_module.make_column("ts", [1640995200]))
+
+    out = encoder.transform(df_module.make_column("ts", [1640995200, 1e20]))
+    values = sbd.to_list(out)
+    assert not pd.isna(values[0])
+    assert pd.isna(values[1])
+
+
+def test_epoch_seconds_cannot_be_combined_with_format():
+    with pytest.raises(ValueError, match="format cannot be set"):
+        ToDatetime(format="%Y", epoch_seconds=True).fit_transform(pd.Series([0]))
+
+
 def test_epoch_seconds_default_rejects_numbers(df_module):
     col = df_module.make_column("ts", [1640995200])
     with pytest.raises(RejectColumn, match="does not contain strings"):
