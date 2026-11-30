@@ -1411,3 +1411,21 @@ def test_geometry_columns_warning():
         warnings.filterwarnings("error", message=".*'geometry' dtype.*")
         out = tv.fit_transform(df)
     assert "geometry" not in sbd.column_names(out)
+
+
+@pytest.mark.parametrize(
+    "dtype", ["timestamp[us]", "timestamp[ns, tz=UTC]", "date32[day]"]
+)
+def test_pandas_arrow_datetime_columns(dtype):
+    # Non-regression test: pandas columns backed by pyarrow dates or timestamps
+    # used to make the DatetimeEncoder fail.
+    pytest.importorskip("pyarrow")
+    values = pd.to_datetime(["2020-01-02", None, "2021-03-04", "2022-05-06"])
+    if dtype.startswith("date"):
+        values = pd.Index(values.date)
+    elif "UTC" in dtype:
+        values = values.tz_localize("UTC")
+    df = pd.DataFrame({"when": pd.Series(values).astype(f"{dtype}[pyarrow]")})
+    out = TableVectorizer().fit_transform(df)
+    assert sbd.shape(out)[0] == 4
+    assert "when_year" in sbd.column_names(out)

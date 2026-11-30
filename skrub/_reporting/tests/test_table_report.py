@@ -680,3 +680,19 @@ def test_n_rows_parameter(df_module):
 def test_table_report_dict(air_quality):
     report = TableReport(air_quality)
     assert report.dict() == json.loads(report.json())
+
+
+@pytest.mark.parametrize(
+    "dtype", ["timestamp[us]", "timestamp[ns, tz=UTC]", "date32[day]"]
+)
+def test_pandas_arrow_datetime_column(dtype):
+    # Non-regression test: the histogram of pyarrow-backed dates used to fail.
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    values = pd.to_datetime(["2020-01-02", None, "2021-03-04", "2022-05-06"])
+    if dtype.startswith("date"):
+        values = pd.Index(values.date)
+    elif "UTC" in dtype:
+        values = values.tz_localize("UTC")
+    df = pd.DataFrame({"when": pd.Series(values).astype(f"{dtype}[pyarrow]")})
+    TableReport(df).html()

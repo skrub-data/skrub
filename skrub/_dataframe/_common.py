@@ -794,6 +794,16 @@ def _is_float_polars(col):
     return col.dtype.is_float()
 
 
+def _is_arrow_datetime(col):
+    # pandas columns backed by a pyarrow date or timestamp type
+    return isinstance(col.dtype, pd.ArrowDtype) and col.dtype.kind == "M"
+
+
+def _is_arrow_date(col):
+    # pandas does not implement .dt.tz for the pyarrow date32 / date64 types
+    return _is_arrow_datetime(col) and str(col.dtype.pyarrow_dtype).startswith("date")
+
+
 @dispatch
 def to_float32(col, strict=True):
     raise_dispatch_unregistered_type(col, kind="Series")
@@ -801,6 +811,12 @@ def to_float32(col, strict=True):
 
 @to_float32.specialize("pandas", argument_type="Column")
 def _to_float32_pandas(col, strict=True):
+    if _is_arrow_datetime(col):
+        # pd.to_numeric rejects pyarrow-backed dates and timestamps, and astype
+        # to float fails on date32 / date64 so we go through a timestamp.
+        if _is_arrow_date(col):
+            col = col.astype("timestamp[ms][pyarrow]")
+        return col.astype(np.float32)
     if not pd.api.types.is_numeric_dtype(col):
         col = pd.to_numeric(col, errors="raise" if strict else "coerce")
     if col.dtype == np.float32:

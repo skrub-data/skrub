@@ -1106,3 +1106,16 @@ def test_to_float32_strips_surrounding_whitespace(df_module):
     col = df_module.make_column("c", [" 1.5", "2.5 ", "\t3.5"])
     out = ns.to_float32(col)
     assert ns.to_list(out) == pytest.approx([1.5, 2.5, 3.5])
+
+
+def test_to_float32_pandas_arrow_datetime():
+    """pandas columns backed by pyarrow dates and timestamps convert to float32."""
+    pa = pytest.importorskip("pyarrow")
+    values = pd.to_datetime(["2020-01-02", None, "2021-03-04"])
+    for pa_type in [pa.date32(), pa.timestamp("us"), pa.timestamp("ns", "UTC")]:
+        tz = getattr(pa_type, "tz", None)
+        col = pd.Series(values.tz_localize(tz) if tz else values)
+        out = ns.to_float32(col.astype(pd.ArrowDtype(pa_type)))
+        assert out.dtype == np.float32
+        assert out.isna().tolist() == [False, True, False]
+        assert out.iloc[0] < out.iloc[2]

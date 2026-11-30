@@ -411,6 +411,44 @@ def test_polars_date_dtype():
     assert sbd.to_list(sbd.col(out, "when_day")) == [1.0, None, 31.0]
 
 
+@pytest.mark.parametrize("time_zone", [None, "UTC", "Europe/Paris"])
+def test_pandas_arrow_timestamp(time_zone):
+    # Non-regression test: pandas columns backed by a pyarrow timestamp used to
+    # fail in to_float32 because pd.to_numeric rejects them.
+    pd = pytest.importorskip("pandas")
+    pa = pytest.importorskip("pyarrow")
+    values = pd.to_datetime(["2020-01-01 10:11:12", None, "2022-12-31 23:59:59"])
+    if time_zone is not None:
+        values = values.tz_localize(time_zone)
+    expected_col = pd.Series(values, name="when")
+    col = expected_col.astype(pd.ArrowDtype(pa.timestamp("us", tz=time_zone)))
+    kwargs = dict(add_total_seconds=True, periodic_encoding="circular")
+    out = DatetimeEncoder(**kwargs).fit_transform(col)
+    expected = DatetimeEncoder(**kwargs).fit_transform(expected_col)
+    assert sbd.column_names(out) == sbd.column_names(expected)
+    np.testing.assert_allclose(
+        out.to_numpy(dtype="float64", na_value=np.nan),
+        expected.to_numpy(dtype="float64", na_value=np.nan),
+    )
+
+
+def test_pandas_arrow_date():
+    # Same as above for the pyarrow date32 type, for which pandas also does not
+    # implement the ``.dt.tz`` accessor.
+    pd = pytest.importorskip("pandas")
+    pa = pytest.importorskip("pyarrow")
+    values = pd.to_datetime(["2020-01-01", None, "2022-12-31"])
+    expected_col = pd.Series(values, name="when")
+    col = pd.Series(values.date, name="when").astype(pd.ArrowDtype(pa.date32()))
+    out = DatetimeEncoder().fit_transform(col)
+    expected = DatetimeEncoder().fit_transform(expected_col)
+    assert sbd.column_names(out) == sbd.column_names(expected)
+    np.testing.assert_allclose(
+        out.to_numpy(dtype="float64", na_value=np.nan),
+        expected.to_numpy(dtype="float64", na_value=np.nan),
+    )
+
+
 def test_invalid_resolution(datetime_cols):
     with pytest.raises(ValueError, match=r".*'resolution' options are"):
         DatetimeEncoder(resolution="hello").fit(datetime_cols.datetime)

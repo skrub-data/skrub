@@ -54,6 +54,8 @@ def _is_date(col):
 @_is_date.specialize("pandas", argument_type="Column")
 def _is_date_pandas(col):
     col = sbd.drop_nulls(col)
+    if sbd._common._is_arrow_date(col):
+        return True
     if col.dt.tz is not None:
         return False
     return (col.dt.normalize() == col).all()
@@ -80,7 +82,7 @@ def _get_dt_feature(col, feature):
 @_get_dt_feature.specialize("pandas", argument_type="Column")
 def _get_dt_feature_pandas(col, feature):
     if feature == "total_seconds":
-        if col.dt.tz is None:
+        if sbd._common._is_arrow_date(col) or col.dt.tz is None:
             epoch = datetime(1970, 1, 1)
         else:
             epoch = datetime(1970, 1, 1, tzinfo=UTC)
