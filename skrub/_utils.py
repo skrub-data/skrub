@@ -7,6 +7,7 @@ import secrets
 from collections.abc import Iterable
 
 import numpy as np
+from scipy import sparse
 from sklearn.base import BaseEstimator, clone
 
 from skrub import _dataframe as sbd
@@ -218,6 +219,15 @@ def set_output(transformer, X):
         pass
 
 
+class SparseOutputError(TypeError):
+    """
+    An encoder passed to ApplyToCols returned a sparse array.
+
+    ApplyToCols needs the output to be a DataFrame and we do not silently
+    densify sparse data.
+    """
+
+
 def check_output(
     transformer, transform_input, transform_output, allow_column_list=True
 ):
@@ -240,10 +250,19 @@ def check_output(
         and (not len(transform_output) or has_correct_module(transform_output[0]))
     ):
         return transform_output
+
     message = (
         f"{transformer.__class__.__name__}.fit_transform returned a result of type"
         f" {transform_output.__class__.__name__}, but a {target_module} DataFrame was"
-        f" expected. If {transformer.__class__.__name__} is a custom transformer class,"
+        f" expected."
+    )
+    if sparse.issparse(transform_output):
+        message += (
+            " Transformers that output sparse data cannot be used with ApplyToCols."
+        )
+        raise SparseOutputError(message)
+    message += (
+        f" If {transformer.__class__.__name__} is a custom transformer class,"
         f" please make sure that the output is a {target_module} container when the"
         f" input is a {target_module} container."
     )
