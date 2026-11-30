@@ -1,4 +1,5 @@
 import reprlib
+import warnings
 from collections import UserDict
 from collections.abc import Iterable
 
@@ -693,7 +694,33 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
 
     Notes
     -----
-    The TableVectorizer applies a different transformation to each of several kinds of columns:
+    Before encoding, ``TableVectorizer`` applies to each column the same
+    preprocessing steps as :class:`Cleaner` (see its "Notes" section for
+    details), with some options always enabled:
+
+    - ``CleanNullStrings()``: replace strings used to represent missing values
+      (such as "N/A") with actual NULL values.
+
+    - :class:`DropUninformative`: drop columns that contain only missing values
+      (``drop_null_fraction``) or a single constant value (``drop_if_constant``).
+
+    - :class:`ToDatetime`: parse datetimes represented as strings, using
+      ``datetime_format`` if provided.
+
+    - :class:`DurationToFloat`: convert duration columns to a number of seconds.
+
+    - :class:`ToFloat`: convert numeric columns, and string columns whose
+      non-missing values can all be parsed as numbers, to ``float32``.
+
+    - ``CleanCategories()``: force consistent typing of categorical columns.
+
+    - ``ToStr()``: convert columns to strings unless they are numerical,
+      categorical, or datetime.
+
+    These steps are not applied to columns listed in ``specific_transformers``.
+
+    After cleaning, each column is dispatched to the proper encoders according
+    to the kind of columns:
 
     - `numeric`: floats, integers, and booleans.
     - `datetime`: datetimes and dates.
@@ -958,6 +985,7 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
             The transformed input.
         """
         self._check_specific_columns()
+        self._warn_geometry_columns(X)
         self._make_pipeline()
         output = self._pipeline.fit_transform(X, y=y)
         self.all_outputs_ = sbd.column_names(output)
@@ -1011,6 +1039,28 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
                     )
             specific_columns.update(dict.fromkeys(cols, i))
         self._specific_columns = list(specific_columns.keys())
+
+    def _warn_geometry_columns(self, X):
+        # Check the dtype name rather than isinstance so that geopandas does
+        # not need to be imported.
+        if not (sbd.is_dataframe(X) and sbd.is_pandas(X)):
+            return
+        geometry_columns = [
+            sbd.name(col)
+            for col in sbd.to_column_list(X)
+            if sbd.dtype(col).name == "geometry"
+            and sbd.name(col) not in self._specific_columns
+        ]
+        if geometry_columns:
+            warnings.warn(
+                f"The columns {geometry_columns} have a 'geometry' dtype and "
+                "probably contain geometries, for example from GeoPandas. The "
+                "TableVectorizer treats these values as strings rather than using "
+                "their spatial information, which is unlikely to be useful. Consider "
+                "encoding them yourself, for example by extracting coordinates, "
+                "and passing them to 'specific_transformers', or dropping them.",
+                UserWarning,
+            )
 
     def _make_pipeline(self):
         def add_step(steps, transformer, cols, allow_reject=False):
