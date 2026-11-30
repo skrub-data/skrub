@@ -197,7 +197,15 @@ class ApplyToSubFrame(TransformerMixin, SkrubBaseEstimator):
         if self._columns:
             self.transformer_ = clone(self.transformer)
             _utils.set_output(self.transformer_, X)
-            transformed = self.transformer_.fit_transform(to_transform, y, **kwargs)
+            try:
+                transformed = self.transformer_.fit_transform(to_transform, y, **kwargs)
+            except ValueError as e:
+                sparse_error = _utils.sparse_output_error(
+                    e, self.transformer_, to_transform
+                )
+                if sparse_error is None:
+                    raise
+                raise sparse_error from e
             transformed = _utils.check_output(
                 self.transformer_, to_transform, transformed, allow_column_list=False
             )

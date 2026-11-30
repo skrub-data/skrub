@@ -228,6 +228,34 @@ class SparseOutputError(TypeError):
     """
 
 
+def sparse_output_error(exc, transformer, transform_input):
+    """
+    Return a SparseOutputError if `exc` is due to set_output failing on sparse data.
+
+    Sometimes (eg OneHotEncoder) set_output succeeds, but later the transformer
+    produces sparse output and the wrapper around transform fails when trying
+    to convert to a dataframe.
+
+    Scikit-learn raises a plain ValueError and the way to detect that this is
+    the cause of the error is to match the error message.
+    (see sklearn/utils/estimator_checks.py).
+    """
+    if not isinstance(exc, ValueError):
+        return None
+    message = str(exc)
+    if (
+        "output does not support sparse data" not in message
+        and "The transformer outputs a scipy sparse matrix" not in message
+    ):
+        return None
+    target_module = sbd.dataframe_module_name(transform_input)
+    return SparseOutputError(
+        f"{transformer.__class__.__name__}.fit_transform returned sparse data, but a"
+        f" {target_module} DataFrame was expected. Transformers that output sparse"
+        " data cannot be used with ApplyToCols."
+    )
+
+
 def check_output(
     transformer, transform_input, transform_output, allow_column_list=True
 ):

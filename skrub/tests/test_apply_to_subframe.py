@@ -6,12 +6,13 @@ import pytest
 from packaging.version import parse
 from pandas.testing import assert_index_equal
 from sklearn.base import BaseEstimator
-from sklearn.preprocessing import FunctionTransformer
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 
 from skrub import SelectCols
 from skrub import _dataframe as sbd
 from skrub import selectors as s
 from skrub._apply_to_sub_frame import ApplyToSubFrame
+from skrub._utils import SparseOutputError
 
 
 class Dummy(BaseEstimator):
@@ -130,3 +131,14 @@ def test_output_index(cols):
     assert_index_equal(transformer.fit_transform(df).index, df.index)
     df = pd.DataFrame({"a": [10, 20], "b": [1.1, 2.2]}, index=[-10, 20])
     assert_index_equal(transformer.transform(df).index, df.index)
+
+
+def test_sparse_output(df_module):
+    # scikit-learn raises a ValueError when a transformer producing sparse data
+    # is configured to output a DataFrame; we replace it with a clearer error.
+    df = df_module.make_dataframe({"a": ["x", "y", "x"], "b": ["u", "v", "v"]})
+    with pytest.raises(
+        SparseOutputError, match="cannot be used with ApplyToCols"
+    ) as exc_info:
+        ApplyToSubFrame(OneHotEncoder(sparse_output=True)).fit_transform(df)
+    assert isinstance(exc_info.value.__cause__, ValueError)
