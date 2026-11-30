@@ -91,20 +91,20 @@ def _epoch_seconds_to_datetime(col, strict=True):
 
 @_epoch_seconds_to_datetime.specialize("pandas", argument_type="Column")
 def _epoch_seconds_to_datetime_pandas(col, strict=True):
-    def _is_out_of_bounds(value):
+    def _is_invalid_or_out_of_bounds(value):
         if pd.isna(value):
             return False
         try:
             nanoseconds = Decimal(str(value)) * 1_000_000_000
         except InvalidOperation:
-            return False
+            return True
         return (
             not nanoseconds.is_finite()
             or nanoseconds < pd.Timestamp.min.value
             or nanoseconds > pd.Timestamp.max.value
         )
 
-    out_of_bounds = col.map(_is_out_of_bounds)
+    out_of_bounds = col.map(_is_invalid_or_out_of_bounds)
     if out_of_bounds.any():
         if strict:
             raise pd.errors.OutOfBoundsDatetime(
@@ -113,7 +113,19 @@ def _epoch_seconds_to_datetime_pandas(col, strict=True):
         col = col.mask(out_of_bounds)
 
     errors = "raise" if strict else "coerce"
-    return pd.to_datetime(col, unit="s", errors=errors)
+    try:
+        return pd.to_datetime(col, unit="s", errors=errors)
+    except (OverflowError, pd.errors.OutOfBoundsDatetime):
+        if strict:
+            raise
+
+        def _coerce_epoch_seconds(value):
+            try:
+                return pd.to_datetime(value, unit="s", errors="coerce")
+            except (OverflowError, pd.errors.OutOfBoundsDatetime):
+                return pd.NaT
+
+        return col.map(_coerce_epoch_seconds)
 
 
 @_epoch_seconds_to_datetime.specialize("polars", argument_type="Column")

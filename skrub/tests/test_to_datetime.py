@@ -341,14 +341,14 @@ def test_epoch_seconds_polars_nan():
     assert to_iso(out) == ["2022-01-01T00:00:00", None]
 
 
-@pytest.mark.parametrize("bad_value", [1e20, float("inf")])
+@pytest.mark.parametrize("bad_value", [1e20, -1e20, float("inf"), float("-inf")])
 def test_epoch_seconds_fit_transform_rejects_out_of_range_values(df_module, bad_value):
     col = df_module.make_column("ts", [1640995200, bad_value])
     with pytest.raises(RejectColumn, match="seconds since epoch"):
         ToDatetime(epoch_seconds=True).fit_transform(col)
 
 
-@pytest.mark.parametrize("bad_value", [1e20, float("inf")])
+@pytest.mark.parametrize("bad_value", [1e20, -1e20, float("inf"), float("-inf")])
 def test_epoch_seconds_transform_coerces_bad_values(df_module, bad_value):
     encoder = ToDatetime(epoch_seconds=True)
     encoder.fit_transform(df_module.make_column("ts", [1640995200]))
@@ -382,9 +382,49 @@ def test_epoch_seconds_pandas_checks_bounds_before_conversion(monkeypatch):
         _epoch_seconds_to_datetime(col, strict=True)
 
 
+def test_epoch_seconds_pandas_falls_back_when_conversion_raises(monkeypatch):
+    to_datetime = pd.to_datetime
+
+    def old_pandas_to_datetime(values, unit, errors):
+        if isinstance(values, pd.Series):
+            raise OverflowError("batch conversion overflow")
+        if values == 0:
+            raise pd.errors.OutOfBoundsDatetime("out of bounds")
+        return to_datetime(values, unit=unit, errors=errors)
+
+    monkeypatch.setattr("skrub._to_datetime.pd.to_datetime", old_pandas_to_datetime)
+    col = pd.Series([1640995200, 0], name="ts")
+
+    out = _epoch_seconds_to_datetime(col, strict=False)
+    assert not pd.isna(out.iloc[0])
+    assert pd.isna(out.iloc[1])
+
+    with pytest.raises(OverflowError, match="batch conversion"):
+        _epoch_seconds_to_datetime(col, strict=True)
+
+
+def test_epoch_seconds_pandas_coerces_non_real_values():
+    col = pd.Series([1 + 2j], name="ts")
+
+    out = _epoch_seconds_to_datetime(col, strict=False)
+    assert pd.isna(out.iloc[0])
+
+    with pytest.raises(pd.errors.OutOfBoundsDatetime):
+        _epoch_seconds_to_datetime(col, strict=True)
+
+
 def test_epoch_seconds_cannot_be_combined_with_format():
     with pytest.raises(ValueError, match="format cannot be set"):
         ToDatetime(format="%Y", epoch_seconds=True).fit_transform(pd.Series([0]))
+
+
+def test_epoch_seconds_transform_rejects_format_set_after_fit():
+    encoder = ToDatetime().fit(pd.Series(["2022-01-01"], name="ts"))
+    encoder.epoch_seconds = True
+    encoder.format = "%Y"
+
+    with pytest.raises(ValueError, match="format cannot be set"):
+        encoder.transform(pd.Series([0], name="ts"))
 
 
 def test_epoch_seconds_default_rejects_numbers(df_module):
