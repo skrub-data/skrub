@@ -19,6 +19,7 @@ from pandas.testing import assert_frame_equal as pd_assert_frame_equal
 import skrub
 from skrub import selectors as s
 from skrub._dataframe import _common as ns
+from skrub._dataframe import _common as sbd_common
 from skrub.conftest import skip_polars_installed_without_pyarrow
 
 
@@ -1108,14 +1109,38 @@ def test_to_float32_strips_surrounding_whitespace(df_module):
     assert ns.to_list(out) == pytest.approx([1.5, 2.5, 3.5])
 
 
-def test_to_float32_pandas_arrow_datetime():
+@pytest.mark.skipif(
+    parse(pd.__version__).major < 3,
+    reason="pandas < 3 does not consider pyarrow timestamps and dates as datetimes",
+)
+@pytest.mark.parametrize("kind", ["date32", "timestamp", "timestamp_utc"])
+def test_to_float32_pandas_arrow_datetime(kind):
     """pandas columns backed by pyarrow dates and timestamps convert to float32."""
     pa = pytest.importorskip("pyarrow")
+    pa_type = {
+        "date32": pa.date32(),
+        "timestamp": pa.timestamp("us"),
+        "timestamp_utc": pa.timestamp("ns", "UTC"),
+    }[kind]
+    # fresh objects: casting to an ArrowDtype can modify the source in place
     values = pd.to_datetime(["2020-01-02", None, "2021-03-04"])
-    for pa_type in [pa.date32(), pa.timestamp("us"), pa.timestamp("ns", "UTC")]:
-        tz = getattr(pa_type, "tz", None)
-        col = pd.Series(values.tz_localize(tz) if tz else values)
-        out = ns.to_float32(col.astype(pd.ArrowDtype(pa_type)))
-        assert out.dtype == np.float32
-        assert out.isna().tolist() == [False, True, False]
-        assert out.iloc[0] < out.iloc[2]
+    if kind == "timestamp_utc":
+        values = values.tz_localize("UTC")
+    out = ns.to_float32(pd.Series(values).astype(pd.ArrowDtype(pa_type)))
+    assert out.dtype == np.float32
+    assert out.isna().tolist() == [False, True, False]
+    assert out.iloc[0] < out.iloc[2]
+
+
+@pytest.mark.skipif(
+    parse(pd.__version__).major >= 3,
+    reason="pandas >= 3 considers pyarrow timestamps as datetimes",
+)
+def test_to_float32_pandas_arrow_datetime_unchanged_before_pandas_3():
+    # Before pandas 3, pyarrow timestamps are not datetimes for pandas, and
+    # to_float32 must keep behaving as it always did for them.
+    pa = pytest.importorskip("pyarrow")
+    col = pd.Series(pd.arrays.ArrowExtensionArray(pa.array([1, 2], pa.timestamp("us"))))
+    assert not sbd_common._is_arrow_datetime(col)
+    with pytest.raises(TypeError):
+        ns.to_float32(col)

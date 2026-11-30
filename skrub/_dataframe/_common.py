@@ -795,8 +795,14 @@ def _is_float_polars(col):
 
 
 def _is_arrow_datetime(col):
-    # pandas columns backed by a pyarrow date or timestamp type
-    return isinstance(col.dtype, pd.ArrowDtype) and col.dtype.kind == "M"
+    # pandas columns backed by a pyarrow date or timestamp type, when pandas
+    # considers them datetimes (pandas >= 3). Older versions do not, and skrub
+    # keeps treating such columns as it always did.
+    return (
+        isinstance(col.dtype, pd.ArrowDtype)
+        and col.dtype.kind == "M"
+        and pd.api.types.is_datetime64_any_dtype(col)
+    )
 
 
 def _is_arrow_date(col):

@@ -39,9 +39,8 @@ Bugfixes
   grid was ignored and any value in the range could be sampled.
   :pr:`2473` by :user:`Toma Stefan Ionescu <tomaionescu>`.
 - :class:`DatetimeEncoder` (and therefore :class:`TableVectorizer` and
-  :class:`TableReport`) no longer fail on pandas columns backed by pyarrow
-  timestamp or date types, such as the ones obtained with
-  ``pd.read_parquet(..., dtype_backend="pyarrow")``.
+  :class:`TableReport`) no longer fail with pandas 3 on pandas columns backed
+  by pyarrow timestamp or date types (``pd.ArrowDtype``).
   :pr:`0000` by :user:`Tushar Sharma <tushar-mahalya>`.
 
 Deprecations

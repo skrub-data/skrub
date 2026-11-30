@@ -1413,19 +1413,46 @@ def test_geometry_columns_warning():
     assert "geometry" not in sbd.column_names(out)
 
 
-@pytest.mark.parametrize(
-    "dtype", ["timestamp[us]", "timestamp[ns, tz=UTC]", "date32[day]"]
+def _arrow_datetime_frame(kind):
+    pa = pytest.importorskip("pyarrow")
+    # fresh objects: casting to an ArrowDtype can modify the source in place
+    values = pd.to_datetime(["2020-01-02", None, "2021-03-04", "2022-05-06"])
+    pa_type = {
+        "timestamp": pa.timestamp("us"),
+        "timestamp_utc": pa.timestamp("ns", "UTC"),
+        "date32": pa.date32(),
+    }[kind]
+    if kind == "date32":
+        values = pd.Index(values.date)
+    elif kind == "timestamp_utc":
+        values = values.tz_localize("UTC")
+    return pd.DataFrame({"when": pd.Series(values).astype(pd.ArrowDtype(pa_type))})
+
+
+@pytest.mark.skipif(
+    parse_version(pd.__version__).major < 3,
+    reason="pandas < 3 does not consider pyarrow timestamps and dates as datetimes",
 )
-def test_pandas_arrow_datetime_columns(dtype):
+@pytest.mark.parametrize("kind", ["timestamp", "timestamp_utc", "date32"])
+def test_pandas_arrow_datetime_columns(kind):
     # Non-regression test: pandas columns backed by pyarrow dates or timestamps
     # used to make the DatetimeEncoder fail.
-    pytest.importorskip("pyarrow")
-    values = pd.to_datetime(["2020-01-02", None, "2021-03-04", "2022-05-06"])
-    if dtype.startswith("date"):
-        values = pd.Index(values.date)
-    elif "UTC" in dtype:
-        values = values.tz_localize("UTC")
-    df = pd.DataFrame({"when": pd.Series(values).astype(f"{dtype}[pyarrow]")})
-    out = TableVectorizer().fit_transform(df)
+    out = TableVectorizer().fit_transform(_arrow_datetime_frame(kind))
     assert sbd.shape(out)[0] == 4
     assert "when_year" in sbd.column_names(out)
+
+
+@pytest.mark.skipif(
+    parse_version(pd.__version__).major >= 3,
+    reason="pandas >= 3 considers pyarrow timestamps as datetimes",
+)
+def test_pandas_arrow_timestamp_unchanged_before_pandas_3():
+    # Before pandas 3 pyarrow timestamps are not datetimes for pandas, so they
+    # are not encoded as such and must not be converted to a single float column.
+    pa = pytest.importorskip("pyarrow")
+    col = pd.Series(
+        pd.arrays.ArrowExtensionArray(pa.array([1, 2, 3, 4], pa.timestamp("us")))
+    )
+    out = TableVectorizer().fit_transform(pd.DataFrame({"when": col}))
+    assert "when_year" not in sbd.column_names(out)
+    assert sbd.shape(out)[1] > 1
