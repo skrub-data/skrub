@@ -14,6 +14,13 @@ New Features
 
 Changes
 -------
+- Using a transformer that outputs sparse data (such as a
+  :class:`~sklearn.preprocessing.OneHotEncoder` with its default
+  ``sparse_output=True``) with :class:`ApplyToCols` or :meth:`DataOp.skb.apply`
+  now raises an error explaining that transformers with sparse output cannot be
+  used with :class:`ApplyToCols`. For :meth:`DataOp.skb.apply`, the message
+  also suggests passing ``no_wrap=True``.
+  :pr:`2474` by :user:`Jérôme Dockès <jeromedockes>`.
 
 Bugfixes
 --------

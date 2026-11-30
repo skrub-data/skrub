@@ -444,7 +444,7 @@ def _fit_transform_column(
     except Exception as e:
         note = (
             f"Transformer {transformer.__class__.__name__}.fit_transform "
-            f"failed on column {col_name!r}."
+            f"failed on column {col_name!r}. See above for the full traceback."
         )
         sparse_error = _utils.sparse_output_error(e, transformer, transformer_input)
         if sparse_error is not None:
