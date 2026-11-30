@@ -91,7 +91,19 @@ def _epoch_seconds_to_datetime(col, strict=True):
 @_epoch_seconds_to_datetime.specialize("pandas", argument_type="Column")
 def _epoch_seconds_to_datetime_pandas(col, strict=True):
     errors = "raise" if strict else "coerce"
-    return pd.to_datetime(col, unit="s", errors=errors)
+    try:
+        return pd.to_datetime(col, unit="s", errors=errors)
+    except (OverflowError, pd.errors.OutOfBoundsDatetime):
+        if strict:
+            raise
+
+        def _coerce_epoch_seconds(value):
+            try:
+                return pd.to_datetime(value, unit="s", errors="coerce")
+            except (OverflowError, pd.errors.OutOfBoundsDatetime):
+                return pd.NaT
+
+        return col.map(_coerce_epoch_seconds)
 
 
 @_epoch_seconds_to_datetime.specialize("polars", argument_type="Column")

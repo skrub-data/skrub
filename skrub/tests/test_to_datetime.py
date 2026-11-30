@@ -357,6 +357,27 @@ def test_epoch_seconds_transform_coerces_bad_values(df_module):
     assert pd.isna(values[1])
 
 
+def test_epoch_seconds_pandas_coerces_out_of_range_on_older_pandas(monkeypatch):
+    to_datetime = pd.to_datetime
+
+    def old_pandas_to_datetime(values, unit, errors):
+        if isinstance(values, pd.Series) and (values == 1e20).any():
+            raise OverflowError("Python int too large to convert to C long")
+        if values == 1e20:
+            raise pd.errors.OutOfBoundsDatetime("Out of bounds nanosecond timestamp")
+        return to_datetime(values, unit=unit, errors=errors)
+
+    monkeypatch.setattr("skrub._to_datetime.pd.to_datetime", old_pandas_to_datetime)
+
+    col = pd.Series([1640995200, 1e20], name="ts")
+    out = _epoch_seconds_to_datetime(col, strict=False)
+    assert not pd.isna(out.iloc[0])
+    assert pd.isna(out.iloc[1])
+
+    with pytest.raises(OverflowError, match="too large"):
+        _epoch_seconds_to_datetime(col, strict=True)
+
+
 def test_epoch_seconds_cannot_be_combined_with_format():
     with pytest.raises(ValueError, match="format cannot be set"):
         ToDatetime(format="%Y", epoch_seconds=True).fit_transform(pd.Series([0]))
