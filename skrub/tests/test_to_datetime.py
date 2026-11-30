@@ -342,9 +342,7 @@ def test_epoch_seconds_polars_nan():
 
 
 @pytest.mark.parametrize("bad_value", [1e20, float("inf")])
-def test_epoch_seconds_fit_transform_rejects_out_of_range_values(
-    df_module, bad_value
-):
+def test_epoch_seconds_fit_transform_rejects_out_of_range_values(df_module, bad_value):
     col = df_module.make_column("ts", [1640995200, bad_value])
     with pytest.raises(RejectColumn, match="seconds since epoch"):
         ToDatetime(epoch_seconds=True).fit_transform(col)
