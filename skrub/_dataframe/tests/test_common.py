@@ -19,7 +19,6 @@ from pandas.testing import assert_frame_equal as pd_assert_frame_equal
 import skrub
 from skrub import selectors as s
 from skrub._dataframe import _common as ns
-from skrub._dataframe import _common as sbd_common
 from skrub.conftest import skip_polars_installed_without_pyarrow
 
 
@@ -1141,6 +1140,6 @@ def test_to_float32_pandas_arrow_datetime_unchanged_before_pandas_3():
     # to_float32 must keep behaving as it always did for them.
     pa = pytest.importorskip("pyarrow")
     col = pd.Series(pd.arrays.ArrowExtensionArray(pa.array([1, 2], pa.timestamp("us"))))
-    assert not sbd_common._is_arrow_datetime(col)
+    assert not ns._is_arrow_datetime(col)
     with pytest.raises(TypeError):
         ns.to_float32(col)
