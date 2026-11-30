@@ -140,7 +140,7 @@ class ToDatetime(SingleColumnTransformer):
 
     This transformer tries to convert the given column from string to datetime,
     by either testing common datetime formats or using the ``format`` specified
-    by the user. Columns that are not strings, dates or datetimes raise an exception.
+    by the user. Columns that are not strings, dates or datetimes raise an exception, unless ``epoch_seconds=True`` in which case numeric columns are accepted.
 
     Parameters
     ----------
