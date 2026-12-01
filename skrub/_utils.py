@@ -219,6 +219,25 @@ def set_output(transformer, X):
         pass
 
 
+# When the encoder passed to ApplyToSubFrame or ApplyToEachCol returns sparse
+# data, this causes an error (they need a dataframe, in particular to
+# concatenate with columns that were not transformed). We want to raise a
+# custom error type (SparseOutputError) so that if this happened because of the
+# auto-wrapping in .skb.apply(), the DataOp can catch it and adapt the error
+# message to suggest using no_wrap=True.
+# The error can take 2 forms:
+#     - if the encoder has no set_output method (HashingVectorizer): the
+#       encoder's transform() succeeds, and we detect the sparse output and
+#       raise in _utils.check_output
+#     - if the encoder has a set_output method (OneHotEncoder): it accepts
+#       being configured to output dataframes (set_output() succeeds), but
+#       later fails at the end of transform() when it realizes it cannot
+#       convert the sparse matrix. In this case the first error is raised by
+#       scikit-learn inside the encoder's own transform(). We inspect the error
+#       message to raise a SparseOutputError instead if needed (in
+#       _utils.sparse_output_error).
+
+
 class SparseOutputError(TypeError):
     """
     An encoder passed to ApplyToCols returned a sparse array.
@@ -230,21 +249,21 @@ class SparseOutputError(TypeError):
 
 def sparse_output_error(exc, transformer, transform_input):
     """
-    Return a SparseOutputError if `exc` is due to set_output failing on sparse data.
+    Check if `exc` comes from _SetOutputMixin.transform() failing due to sparse data.
 
-    Sometimes (eg OneHotEncoder) set_output succeeds, but later the transformer
-    produces sparse output and the wrapper around transform fails when trying
-    to convert to a dataframe.
-
-    Scikit-learn raises a plain ValueError and the way to detect that this is
-    the cause of the error is to match the error message.
-    (see sklearn/utils/estimator_checks.py).
+    If so, return a SparseOutputError, otherwise return None.
     """
+    # Scikit-learn raises a plain ValueError and the way to detect that this is
+    # the cause of the error is to match the error message.
+    # (see sklearn/utils/estimator_checks.py).
+
     if not isinstance(exc, ValueError):
         return None
     message = str(exc)
     if (
+        # OneHotEncoder custom error message
         "output does not support sparse data" not in message
+        # _SetOutputMixin default error message
         and "The transformer outputs a scipy sparse matrix" not in message
     ):
         return None

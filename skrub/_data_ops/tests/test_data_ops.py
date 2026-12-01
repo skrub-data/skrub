@@ -687,19 +687,19 @@ _NO_WRAP_HINT = "pass .skb.apply(..., no_wrap=True)"
 @pytest.mark.parametrize(
     "estimator",
     [
-        # has `set_output`: scikit-learn raises a ValueError that skrub converts
+        # has `set_output`: scikit-learn raises a ValueError that skrub
+        # converts to SparseOutputError
         OneHotEncoder(sparse_output=True),
         # no `set_output`: the sparse output is rejected by `check_output`
         HashingVectorizer(),
     ],
-    ids=["onehot", "hashing"],
 )
 def test_apply_sparse_output(estimator):
     X = skrub.var("X", pd.DataFrame({"a": ["a b", "b c", "c d"]}))
 
     # Default: the transformer is wrapped in ApplyToCols, which cannot handle
     # sparse output; the error suggests using no_wrap=True.
-    with pytest.raises(RuntimeError, match="Evaluation of 'apply\\(\\)' failed") as e:
+    with pytest.raises(RuntimeError, match=r"Evaluation of 'apply\(\)' failed") as e:
         X.skb.apply(estimator).skb.eval()
     msg = str(e.value)
     assert "SparseOutputError" in msg
@@ -715,7 +715,7 @@ def test_apply_sparse_output_no_hint_when_not_wrapped():
     # With no_wrap=True skrub does not wrap the estimator, so the hint about
     # no_wrap must not be added when the user's own ApplyToCols raises.
     X = skrub.var("X", pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}))
-    with pytest.raises(RuntimeError, match="Evaluation of 'apply\\(\\)' failed") as e:
+    with pytest.raises(RuntimeError, match=r"Evaluation of 'apply\(\)' failed") as e:
         X.skb.apply(
             skrub.ApplyToCols(OneHotEncoder(sparse_output=True)), no_wrap=True
         ).skb.eval()

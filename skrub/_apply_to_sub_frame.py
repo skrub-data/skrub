@@ -203,9 +203,9 @@ class ApplyToSubFrame(TransformerMixin, SkrubBaseEstimator):
                 sparse_error = _utils.sparse_output_error(
                     e, self.transformer_, to_transform
                 )
-                if sparse_error is None:
-                    raise
-                raise sparse_error from e
+                if sparse_error is not None:
+                    raise sparse_error from e
+                raise
             transformed = _utils.check_output(
                 self.transformer_, to_transform, transformed, allow_column_list=False
             )
