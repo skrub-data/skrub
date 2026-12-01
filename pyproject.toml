@@ -353,6 +353,9 @@ ignore = [
 "skrub/_clean_null_strings.py" = ["E501"]
 
 [tool.pytest.ini_options]
+# Keep IDE auto-discovery away from generated Sphinx Gallery scripts in doc/.
+testpaths = ["skrub"]
+norecursedirs = ["doc"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [
