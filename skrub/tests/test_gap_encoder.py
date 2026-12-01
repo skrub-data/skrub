@@ -336,6 +336,8 @@ def test_non_supported_init(generate_data):
 
 
 def test_transform_and_score_do_not_change_fitted_state(df_module):
+    """Guards against score() silently renaming later output columns, as it did
+    by keeping the strings it scored in H_dict_."""
     column = df_module.make_column(
         "column", ["paris", "london", "berlin", "pqris", None] * 6
     )
@@ -354,6 +356,8 @@ def test_transform_and_score_do_not_change_fitted_state(df_module):
 
 
 def test_fit_computes_the_feature_names_once(df_module, monkeypatch):
+    """Guards against recomputing the names on every call, which made one row as
+    slow to encode as the whole training vocabulary (#1372)."""
     calls = []
     compute = GapEncoder._compute_feature_names_out
 
@@ -378,6 +382,8 @@ def test_fit_computes_the_feature_names_once(df_module, monkeypatch):
 
 
 def test_feature_names_are_a_copy(df_module):
+    """Guards against callers mislabelling every later output by editing the
+    returned list, since transform takes its column names from all_outputs_."""
     column = df_module.make_column("column", ["paris", "london", "berlin", "pqris"] * 6)
     enc = GapEncoder(n_components=2, random_state=0).fit(column)
     names = enc.get_feature_names_out()
@@ -387,6 +393,7 @@ def test_feature_names_are_a_copy(df_module):
 
 
 def test_failed_refit_drops_the_feature_names(df_module):
+    """Guards against a failed refit keeping names of topics it no longer has."""
     column = df_module.make_column("column", ["paris", "london", "berlin", "pqris"] * 6)
     enc = GapEncoder(n_components=2, random_state=0).fit(column)
     with pytest.raises(ValueError, match="empty vocabulary"):
@@ -395,7 +402,7 @@ def test_failed_refit_drops_the_feature_names(df_module):
 
 
 def test_transform_without_all_outputs(df_module):
-    # Encoders pickled before all_outputs_ existed compute the names when needed
+    """Guards against breaking encoders pickled before all_outputs_ existed."""
     column = df_module.make_column("column", ["paris", "london", "berlin", "pqris"] * 6)
     enc = GapEncoder(n_components=2, random_state=0).fit(column)
     expected = enc.transform(column)
@@ -404,8 +411,8 @@ def test_transform_without_all_outputs(df_module):
 
 
 def test_fit_defers_feature_name_errors(df_module):
-    # Without any word to build the labels from, the error is raised when the
-    # names are first needed, not by fit
+    """Guards against fit failing on columns it used to accept: the error stays
+    at the first use of the names, as before."""
     column = df_module.make_column("column", ["", " ", "  ", ""] * 3)
     enc = GapEncoder(n_components=2, hashing=True, random_state=0).fit(column)
     with pytest.raises(ValueError, match="empty vocabulary"):
@@ -447,8 +454,8 @@ def _update_h_with_whole_topics(
 @pytest.mark.parametrize("rescale_W", [True, False])
 @pytest.mark.parametrize("shape_prior, scale_prior", [(1.1, 1.0), (1.3, 0.7)])
 def test_update_h_matches_whole_topics_formula(rescale_W, shape_prior, scale_prior):
-    # The second priors make every divisor inexact in floating point, so that
-    # changing where the topics are scaled would change the results
+    """Guards against the faster update changing any encoded value. The second
+    priors make every divisor inexact, so a reordered computation would show."""
     rng = np.random.default_rng(0)
     dense_counts = rng.poisson(0.2, size=(40, 120)).astype(np.float64)
     dense_counts[0] = 0  # a string without any n-gram
