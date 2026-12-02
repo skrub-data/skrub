@@ -365,21 +365,13 @@ def test_categorical_features(df_module, encoder):
     assert len(sbd.column_names(out)) == 30
 
 
-def test_cache_size(df_module):
+def test_cache_size(df_module, encoder):
     df = df_module.make_dataframe(
         {
             "id": [1, 2, 3, 4, 5],
             "name": ["one", "two", "three", "four", "one"],
             "answer": ["yes", "no", "yes", "yes", "perhaps"],
         }
-    )
-    encoder = LLMEncoder(
-        model_name="intfloat/e5-small-v2",
-        token_env_variable=None,
-        batch_size=32,
-        n_components=30,
-        use_caching=True,
-        cache_folder=".cache",
     )
 
     encoder.flush_cache()
