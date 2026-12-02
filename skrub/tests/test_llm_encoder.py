@@ -21,7 +21,6 @@ import weakref
 import joblib
 import numpy as np
 import pandas as pd
-import polars as pl
 import pytest
 from numpy.testing import assert_array_equal
 from sklearn.base import clone
@@ -383,6 +382,8 @@ def test_cache_size(df_module):
         cache_folder=".cache",
     )
 
+    encoder.flush_cache()
+
     string_cols = ["name", "answer"]
 
     for col in string_cols:
@@ -391,9 +392,15 @@ def test_cache_size(df_module):
     for col in string_cols:
         _ = encoder.transform(df[col])
 
-    cached_values = pl.read_parquet(os.path.join(".cache", "cached_outputs.parquet"))
-    expected_cache = pl.DataFrame(
+    with open(
+        os.path.join(".cache", "intfloat-e5-small-v2_cached_outputs.pkl"), "rb"
+    ) as f:
+        cached_values = sbd.make_dataframe_like(pickle.load(f))
+
+    expected_cache = sbd.make_dataframe_like(
         {"values": ["one", "two", "three", "four", "yes", "no", "perhaps"]}
     )
 
-    assert cached_values["values"] == expected_cache["values"]
+    df_module.assert_column_equal(
+        cached_values["values"].sort(), expected_cache["values"].sort()
+    )

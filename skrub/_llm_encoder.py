@@ -1,12 +1,12 @@
 import functools
 import numbers
 import os
+import pickle
 import threading
 import warnings
 import weakref
 from pathlib import Path
 
-import polars as pl
 from sklearn.decomposition import PCA
 from sklearn.utils.validation import check_is_fitted
 
@@ -354,33 +354,34 @@ class LLMEncoder(SingleColumnTransformer):
         return X_out
 
     def _vectorize_with_cache(self, column):
-        total_values = column.to_frame().rename({column.name: "values"})
-        unique_values = column.unique().to_frame().rename({column.name: "values"})
+        total_values = sbd.make_dataframe_like(column, {"values": column})
+        unique_values = sbd.make_dataframe_like(column, {"values": sbd.unique(column)})
         outputs_path = os.path.join(
             self.cache_folder,
-            self.model_name.replace("/", "-") + "cached_outputs.parquet",
+            self.model_name.replace("/", "-") + "_cached_outputs.pkl",
         )
+        temp_path = os.path.join(self.cache_folder, "temp_cache.parquet")
 
         if os.path.exists(outputs_path):
-            cached_values = pl.read_parquet(outputs_path)  # !!!! POLARS DEPENDENT
+            with open(outputs_path) as f:
+                cached_values = pickle.load(f)
+            to_compute = unique_values.join(cached_values, on="values", how="anti")
         else:
-            cached_values = pl.DataFrame(
-                schema={"values": pl.String}
-            )  # !!!! POLARS DEPENDENT
+            cached_values = None
+            to_compute = unique_values
 
-        to_compute = unique_values.join(cached_values, on="values", how="anti")[
-            "values"
-        ]
         print(f"Computing {to_compute.shape[0]}")
 
-        if not to_compute.is_empty():
-            V = pl.DataFrame(self._vectorize(to_compute)).with_columns(to_compute)
-            new_cache = sbd.concat(cached_values, V)
-            new_cache.write_parquet(
-                os.path.join(self.cache_folder, "temp_cache.parquet")
-            )
+        if not sbd.is_empty_frame(to_compute):
+            new_cache = sbd.make_dataframe_like(
+                column, self._vectorize(to_compute["values"])
+            ).with_columns(to_compute)
+            if cached_values is not None:
+                new_cache = sbd.concat(cached_values, new_cache)
+            with open(temp_path, "w") as f:
+                pickle.dump(new_cache, f)
             os.rename(
-                os.path.join(self.cache_folder, "temp_cache.parquet"),
+                temp_path,
                 outputs_path,
             )
         else:
@@ -557,13 +558,9 @@ class LLMEncoder(SingleColumnTransformer):
         ]
 
     def flush_cache(self):
-        os.remove(
-            os.path.join(
-                self.cache_folder,
-                self.model_name.replace("/", "-") + "cached_outputs.parquet",
-            )
+        cache_file = os.path.join(
+            self.cache_folder,
+            self.model_name.replace("/", "-") + "_cached_outputs.pkl",
         )
-
-
-class TextEncoder(LLMEncoder):
-    pass
+        if os.path.exists(cache_file):
+            os.remove(cache_file)
