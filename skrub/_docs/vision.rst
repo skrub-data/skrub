@@ -26,6 +26,29 @@ in a separate `repository <https://github.com/skrub-data/skrub-benchmarks>`__.
 For more information about some of the papers that skrub is based on, check
 :ref:`_about`.
 
+About
+-----
+
+skrub shares much of its DNA with `scikit-learn
+<https://scikit-learn.org>`__.
+
+skrub is a project born from research. We welcome feedback
+on successes and failures with the different techniques on real-world data, or
+suggestions for open datasets on which we can do better examples and empirical work.
+
+If you're interested in the research used to develop some of skrub's string encoders,
+we encourage you to explore these papers:
+
+- `Similarity Encoding for Learning with Dirty
+  Categorical Variables <https://hal.inria.fr/hal-01806175>`_
+- `Encoding High-Cardinality String Categorical
+  Variables <https://hal.inria.fr/hal-02171256v4>`_.
+
+skrub received funding from French research projects: `DirtyData
+<https://project.inria.fr/dirtydata/>`_ (ANR-17-CE23-0018), `LearnI
+<https://anr.fr/Projet-ANR-20-CHIA-0026>`_ (ANR-20-CHIA-0026), and `P16
+<https://p16.inria.fr/fr/>`_.
+
 Roadmap
 =======
 
@@ -39,8 +62,7 @@ From shorter term to longer term:
 
 - Better support for time series
 
-- Automatic feature synthesis in databases, building on the assembling
-  features
+- Automatic table assembly and feature synthesis in databases
 
 - Join discovery to work in data lakes where the tables are not in a
   clean relational database
