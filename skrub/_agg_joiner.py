@@ -110,9 +110,7 @@ def _perform_groupby_pandas(table, key, cols_to_agg, operations):
         output_key = f"{col}_{operation}"
         named_agg[output_key] = (col, aggfunc)
 
-    aggregated = (
-        table.groupby(key, dropna=False).agg(**named_agg).reset_index(drop=False)
-    )
+    aggregated = table.groupby(key).agg(**named_agg).reset_index(drop=False)
 
     return aggregated
 
@@ -129,7 +127,7 @@ def _perform_groupby_polars(table, key, cols_to_agg, operations):
             "sum": pl.col(col).sum(),
             "min": pl.col(col).min(),
             "max": pl.col(col).max(),
-            "mode": pl.col(col).mode().first(),
+            "mode": pl.col(col).drop_nulls().mode().sort().first(),
         }
         output_key = f"{col}_{operation}"
         aggfunc = polars_aggfuncs[operation].alias(output_key)

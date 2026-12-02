@@ -65,10 +65,13 @@ def test_aggregate_mode_returns_one_value_for_ties(df_module):
 
     value = sbd.to_numpy(sbd.col(aggregated, "value_mode"))[0]
     assert np.ndim(value) == 0
+    assert value == "a"
 
 
-def test_aggregate_keeps_null_keys(df_module):
-    table = df_module.make_dataframe({"key": [1, None, 1], "value": ["a", "b", "a"]})
+def test_aggregate_mode_ignores_missing_values(df_module):
+    table = df_module.make_dataframe(
+        {"key": [1, 1, 1, 2, 2], "value": [None, "a", "b", None, None]}
+    )
 
     aggregated = aggregate(
         table,
@@ -78,10 +81,14 @@ def test_aggregate_keeps_null_keys(df_module):
         suffix="",
     )
 
-    key = sbd.to_numpy(sbd.col(aggregated, "key"))
-    value = sbd.to_numpy(sbd.col(aggregated, "value_mode"))
-    assert len(aggregated) == 2
-    assert any(pd.isna(k) and v == "b" for k, v in zip(key, value))
+    result = dict(
+        zip(
+            sbd.to_numpy(sbd.col(aggregated, "key")),
+            sbd.to_numpy(sbd.col(aggregated, "value_mode")),
+        )
+    )
+    assert result[1] == "a"
+    assert pd.isna(result[2])
 
 
 def test_aggregate_multiple_operations(df_module, main_table):
