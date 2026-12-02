@@ -63,7 +63,8 @@ def test_aggregate_mode_returns_one_value_for_ties(df_module):
         suffix="",
     )
 
-    assert not isinstance(sbd.to_numpy(sbd.col(aggregated, "value_mode"))[0], list)
+    value = sbd.to_numpy(sbd.col(aggregated, "value_mode"))[0]
+    assert np.ndim(value) == 0
 
 
 def test_aggregate_keeps_null_keys(df_module):
