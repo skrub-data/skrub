@@ -1109,37 +1109,28 @@ def test_to_float32_strips_surrounding_whitespace(df_module):
 
 
 @pytest.mark.skipif(
-    parse(pd.__version__).major < 3,
-    reason="pandas < 3 does not consider pyarrow timestamps and dates as datetimes",
+    parse(pd.__version__) < parse("2.1"),
+    reason="pandas < 2.1 lacks .dt methods for pyarrow timestamps and dates",
 )
-@pytest.mark.parametrize("kind", ["date32", "timestamp", "timestamp_utc"])
+@pytest.mark.parametrize("kind", ["date32", "date64", "timestamp", "timestamp_utc"])
 def test_to_float32_pandas_arrow_datetime(kind):
     """pandas columns backed by pyarrow dates and timestamps convert to float32."""
     pa = pytest.importorskip("pyarrow")
     pa_type = {
         "date32": pa.date32(),
+        "date64": pa.date64(),
         "timestamp": pa.timestamp("us"),
         "timestamp_utc": pa.timestamp("ns", "UTC"),
     }[kind]
     # fresh objects: casting to an ArrowDtype can modify the source in place
     values = pd.to_datetime(["2020-01-02", None, "2021-03-04"])
-    if kind == "timestamp_utc":
+    if kind.startswith("date"):
+        values = pd.Index(values.date)
+    elif kind == "timestamp_utc":
         values = values.tz_localize("UTC")
-    out = ns.to_float32(pd.Series(values).astype(pd.ArrowDtype(pa_type)))
+    col = pd.Series(values).astype(pd.ArrowDtype(pa_type))
+    assert ns.is_any_date(col)
+    out = ns.to_float32(col)
     assert out.dtype == np.float32
     assert out.isna().tolist() == [False, True, False]
     assert out.iloc[0] < out.iloc[2]
-
-
-@pytest.mark.skipif(
-    parse(pd.__version__).major >= 3,
-    reason="pandas >= 3 considers pyarrow timestamps as datetimes",
-)
-def test_to_float32_pandas_arrow_datetime_unchanged_before_pandas_3():
-    # Before pandas 3, pyarrow timestamps are not datetimes for pandas, and
-    # to_float32 must keep behaving as it always did for them.
-    pa = pytest.importorskip("pyarrow")
-    col = pd.Series(pd.arrays.ArrowExtensionArray(pa.array([1, 2], pa.timestamp("us"))))
-    assert not ns._is_arrow_datetime(col)
-    with pytest.raises(TypeError):
-        ns.to_float32(col)

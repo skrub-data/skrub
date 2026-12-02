@@ -1430,29 +1430,17 @@ def _arrow_datetime_frame(kind):
 
 
 @pytest.mark.skipif(
-    parse_version(pd.__version__).major < 3,
-    reason="pandas < 3 does not consider pyarrow timestamps and dates as datetimes",
+    parse_version(pd.__version__) < parse_version("2.1"),
+    reason="pandas < 2.1 lacks .dt methods for pyarrow timestamps and dates",
 )
 @pytest.mark.parametrize("kind", ["timestamp", "timestamp_utc", "date32"])
 def test_pandas_arrow_datetime_columns(kind):
     # Non-regression test: pandas columns backed by pyarrow dates or timestamps
-    # used to make the DatetimeEncoder fail.
-    out = TableVectorizer().fit_transform(_arrow_datetime_frame(kind))
+    # were one-hot encoded before pandas 3, and made the DatetimeEncoder fail
+    # with pandas 3.
+    df = _arrow_datetime_frame(kind)
+    tv = TableVectorizer().fit(df)
+    assert isinstance(tv.transformers_["when"], DatetimeEncoder)
+    out = tv.transform(df)
     assert sbd.shape(out)[0] == 4
     assert "when_year" in sbd.column_names(out)
-
-
-@pytest.mark.skipif(
-    parse_version(pd.__version__).major >= 3,
-    reason="pandas >= 3 considers pyarrow timestamps as datetimes",
-)
-def test_pandas_arrow_timestamp_unchanged_before_pandas_3():
-    # Before pandas 3 pyarrow timestamps are not datetimes for pandas, so they
-    # are not encoded as such and must not be converted to a single float column.
-    pa = pytest.importorskip("pyarrow")
-    col = pd.Series(
-        pd.arrays.ArrowExtensionArray(pa.array([1, 2, 3, 4], pa.timestamp("us")))
-    )
-    out = TableVectorizer().fit_transform(pd.DataFrame({"when": col}))
-    assert "when_year" not in sbd.column_names(out)
-    assert sbd.shape(out)[1] > 1

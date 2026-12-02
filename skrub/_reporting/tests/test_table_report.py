@@ -686,11 +686,11 @@ def test_table_report_dict(air_quality):
 @pytest.mark.parametrize("kind", ["timestamp", "timestamp_utc", "date32"])
 def test_pandas_arrow_datetime_column(kind):
     # Non-regression test: the histogram of pyarrow-backed dates used to fail
-    # with pandas >= 3.
+    # with pandas 3, and they were not shown as dates before pandas 3.
     pd = pytest.importorskip("pandas")
     pa = pytest.importorskip("pyarrow")
-    if parse_version(pd.__version__).major < 3:
-        pytest.skip("pandas < 3 does not consider pyarrow dates as datetimes")
+    if parse_version(pd.__version__) < parse_version("2.1"):
+        pytest.skip("pandas < 2.1 lacks .dt methods for pyarrow dates")
     # fresh objects: casting to an ArrowDtype can modify the source in place
     values = pd.to_datetime(["2020-01-02", None, "2021-03-04", "2022-05-06"])
     pa_type = {
@@ -703,4 +703,9 @@ def test_pandas_arrow_datetime_column(kind):
     elif kind == "timestamp_utc":
         values = values.tz_localize("UTC")
     df = pd.DataFrame({"when": pd.Series(values).astype(pd.ArrowDtype(pa_type))})
-    TableReport(df).html()
+    report = TableReport(df)
+    report.html()
+    summary = report._summary["columns"][0]
+    assert summary["min"].startswith("2020-01-02")
+    assert summary["max"].startswith("2022-05-06")
+    assert "histogram_plot" in summary["plot_names"]

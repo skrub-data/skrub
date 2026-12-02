@@ -795,13 +795,14 @@ def _is_float_polars(col):
 
 
 def _is_arrow_datetime(col):
-    # pandas columns backed by a pyarrow date or timestamp type, when pandas
-    # considers them datetimes (pandas >= 3). Older versions do not, and skrub
-    # keeps treating such columns as it always did.
+    # pandas columns backed by a pyarrow date or timestamp type. pandas >= 3
+    # reports them as datetimes but older versions do not, so we check the
+    # dtype directly. Before pandas 2.1 their .dt accessor lacks methods that
+    # skrub needs, such as normalize().
     return (
-        isinstance(col.dtype, pd.ArrowDtype)
+        pandas_version >= parse_version("2.1")
+        and isinstance(col.dtype, pd.ArrowDtype)
         and col.dtype.kind == "M"
-        and pd.api.types.is_datetime64_any_dtype(col)
     )
 
 
@@ -818,11 +819,13 @@ def to_float32(col, strict=True):
 @to_float32.specialize("pandas", argument_type="Column")
 def _to_float32_pandas(col, strict=True):
     if _is_arrow_datetime(col):
-        # pd.to_numeric rejects pyarrow-backed dates and timestamps, and astype
-        # to float fails on date32 / date64 so we go through a timestamp.
+        # pd.to_numeric rejects pyarrow-backed dates and timestamps. Casting
+        # them straight to float fails for dates and turns nulls into the
+        # smallest int64 with pandas 2.1, so we go through int64 (and through a
+        # timestamp for dates).
         if _is_arrow_date(col):
             col = col.astype("timestamp[ms][pyarrow]")
-        return col.astype(np.float32)
+        return col.astype("int64[pyarrow]").astype(np.float32)
     if not pd.api.types.is_numeric_dtype(col):
         col = pd.to_numeric(col, errors="raise" if strict else "coerce")
     if col.dtype == np.float32:
@@ -942,7 +945,7 @@ def is_any_date(col):
 
 @is_any_date.specialize("pandas", argument_type="Column")
 def _is_any_date_pandas(col):
-    return pandas.api.types.is_datetime64_any_dtype(col)
+    return pandas.api.types.is_datetime64_any_dtype(col) or _is_arrow_datetime(col)
 
 
 @is_any_date.specialize("polars", argument_type="Column")
