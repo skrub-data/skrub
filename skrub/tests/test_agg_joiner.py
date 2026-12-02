@@ -52,6 +52,37 @@ def test_aggregate_single_operation(df_module, main_table):
     df_module.assert_frame_equal(aggregated, expected)
 
 
+def test_aggregate_mode_returns_one_value_for_ties(df_module):
+    table = df_module.make_dataframe({"key": [1, 1], "value": ["a", "b"]})
+
+    aggregated = aggregate(
+        table,
+        operations=["mode"],
+        key=["key"],
+        cols_to_agg=["value"],
+        suffix="",
+    )
+
+    assert not isinstance(sbd.to_numpy(sbd.col(aggregated, "value_mode"))[0], list)
+
+
+def test_aggregate_keeps_null_keys(df_module):
+    table = df_module.make_dataframe({"key": [1, None, 1], "value": ["a", "b", "a"]})
+
+    aggregated = aggregate(
+        table,
+        operations=["mode"],
+        key=["key"],
+        cols_to_agg=["value"],
+        suffix="",
+    )
+
+    key = sbd.to_numpy(sbd.col(aggregated, "key"))
+    value = sbd.to_numpy(sbd.col(aggregated, "value_mode"))
+    assert len(aggregated) == 2
+    assert any(pd.isna(k) and v == "b" for k, v in zip(key, value))
+
+
 def test_aggregate_multiple_operations(df_module, main_table):
     aggregated = aggregate(
         main_table,
