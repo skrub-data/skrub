@@ -20,21 +20,21 @@ Policy about AI usage in contributions
 --------------------------------------
 
 AI agents made writing code and finding bugs cheaper and faster.
-However, reviewing and triaging issues to allocate maintainers time is still a
-very time consuming process. As we want to ensure high code quality and maximize
+However, reviewing and triaging issues is still a
+very time consuming process for the maintainers. As we want to ensure high code quality and maximize
 maintainability, PRs and issues are reviewed by a **human** maintainer.
 
 To avoid overwhelming the maintainers, we enforce the following policy on AI usage:
 
 - It is completely fine to use AI agents to generate code for an issue, but the
-contributor should still read, understand and be able to defend the choices made
-by their agent.
+  contributor should still read, understand and be able to defend the choices made
+  by their agent.
 - Opening an issue claiming that a fix is available does not mean that the issue will be
-assigned to the author, nor that the issue will be taken up in the short term.
+  ssigned to the author, nor that the issue will be taken up in the short term.
 - skrub maintainers reserve full discretion over which issues can be taken up, and
-decide the priority of issues. If an issue is deemed to be "low priority", it may
-not sit without feedback from the maintainers for a long time.
-- PRs that are opened without prior agreement with the contributors will be closed.
+  decide the priority of issues. If an issue is deemed to be "low priority", it may
+  sit without feedback from the maintainers for a long time.
+- PRs that are opened without prior agreement with the maintainers will be closed.
 
 The intent of enforcing these rules is to lower the burden on the maintainers
 and ensure that skrub maintains a high level of code quality.
@@ -67,7 +67,7 @@ To help us assess the priority the issue quickly, please include:
 - A **clear and descriptive title**.
 - A **summary of the expected result**.
 - Any **additional details** where the bug might occur or doesn't occur unexpectedly, including if possible
-**how did you encounter the bug while using skrub**.
+**how you encountered the bug while using skrub**.
 - A **code snippet** that reproduces the issue, if applicable.
 - **Version information** for Python, skrub, and relevant dependencies (e.g., scikit-learn, numpy, pandas).
 
