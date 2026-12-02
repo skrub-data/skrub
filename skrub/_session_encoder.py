@@ -49,6 +49,10 @@ def _get_session_column_pandas(
     # Select only the columns needed for sessionization
     selected_cols = split_by_columns + [timestamp_column]
     X_selected = X_with_order[selected_cols + [row_order_col]]
+    # pandas cannot compute the time differences below on pyarrow-backed columns
+    X_selected = X_selected.assign(
+        **{timestamp_column: sbd.arrow_datetime_to_numpy(X_selected[timestamp_column])}
+    )
 
     # Only do sessionization on rows that have no nulls in the selected columns
     # Columns with nulls get -1 in the session id

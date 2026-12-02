@@ -25,7 +25,7 @@ def _get_time_zone(col):
 
 @_get_time_zone.specialize("pandas", argument_type="Column")
 def _get_time_zone_pandas(col):
-    if sbd._common._is_arrow_date(col):
+    if sbd.is_arrow_date(col):
         return None
     tz = col.dt.tz
     if tz is None:

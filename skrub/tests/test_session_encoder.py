@@ -773,3 +773,46 @@ def test_pandas_index_is_preserved():
     assert result.index.tolist() == [30, 10, 20, 10]
     assert result["timestamp_session_id"].tolist() == [0, 0, 1, -1]
     assert encoder.transform(df).index.tolist() == [30, 10, 20, 10]
+
+
+@pytest.mark.skipif(
+    parse(pd.__version__) < parse("2.1"),
+    reason="pandas < 2.1 lacks .dt methods for pyarrow timestamps and dates",
+)
+@pytest.mark.parametrize(
+    "pa_type", ["timestamp_us", "timestamp_ns_utc", "timestamp_s_paris", "date32"]
+)
+def test_pandas_arrow_timestamp(pa_type):
+    # pandas columns backed by pyarrow timestamps or dates are datetimes for
+    # skrub, and pandas cannot compute their time differences directly.
+    pa = pytest.importorskip("pyarrow")
+    pa_type = {
+        "timestamp_us": pa.timestamp("us"),
+        "timestamp_ns_utc": pa.timestamp("ns", "UTC"),
+        "timestamp_s_paris": pa.timestamp("s", "Europe/Paris"),
+        "date32": pa.date32(),
+    }[pa_type]
+
+    def make_df(as_date=False):
+        values = pd.to_datetime(
+            ["2024-01-01", "2024-01-03", "2024-01-01", None, "2024-01-10"]
+        )
+        if as_date:
+            values = pd.Index(values.date)
+        elif not pa.types.is_date(pa_type) and pa_type.tz is not None:
+            values = values.tz_localize(pa_type.tz)
+        return pd.DataFrame({"user_id": [1, 1, 2, 1, 1], "timestamp": values})
+
+    expected = SessionEncoder(
+        timestamp_col="timestamp", split_by="user_id", session_gap=3 * 24 * 3600
+    ).fit_transform(make_df())
+    df = make_df(as_date=pa.types.is_date(pa_type))
+    df["timestamp"] = df["timestamp"].astype(pd.ArrowDtype(pa_type))
+    result = SessionEncoder(
+        timestamp_col="timestamp", split_by="user_id", session_gap=3 * 24 * 3600
+    ).fit_transform(df)
+    assert result["timestamp_session_id"].tolist() == [0, 0, 2, -1, 1]
+    assert (
+        result["timestamp_session_id"].tolist()
+        == expected["timestamp_session_id"].tolist()
+    )
