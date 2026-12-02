@@ -46,7 +46,7 @@ Bugfixes
   one-hot encoded with pandas < 3, and made these objects fail with pandas 3.
   Like other datetime columns, they are now rejected by :class:`ToStr` and the
   string encoders. Nothing changes with pandas 2.0.
-  :pr:`0000` by :user:`Tushar Sharma <tushar-mahalya>`.
+  :pr:`2485` by :user:`Tushar Sharma <tushar-mahalya>`.
 
 Deprecations
 ------------
