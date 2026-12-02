@@ -32,6 +32,10 @@ Bugfixes
   identify a date vs a datetime with `col.dt.normalize()` against some specific
   timezoned string datetime.
   :pr:`2334` by :user:`Laurent Steff <lsioctl>`.
+- :class:`AggJoiner` now consistently returns the smallest non-missing value
+  when ``operations="mode"`` encounters tied modes with pandas or Polars.
+  Groups containing only missing values return a missing value.
+  :pr:`2483` by :user:`PiyushKumar74110 <PiyushKumar74110>`.
 
 Deprecations
 ------------
