@@ -23,16 +23,13 @@ The development of skrub has three main objectives:
 Skrub is also built on rigorous academic work, which drives the choice of algorithms,
 methods and default parameters. We keep the benchmarks used to choose the defaults
 in a separate `repository <https://github.com/skrub-data/skrub-benchmarks>`__.
-For more information about some of the papers that skrub is based on, check
-:ref:`_about`.
 
 About
 -----
 
-skrub shares much of its DNA with `scikit-learn
+skrub is a project born from research and shares much of its DNA with `scikit-learn
 <https://scikit-learn.org>`__.
-
-skrub is a project born from research. We welcome feedback
+We welcome feedback
 on successes and failures with the different techniques on real-world data, or
 suggestions for open datasets on which we can do better examples and empirical work.
 
