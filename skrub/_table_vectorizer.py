@@ -1,4 +1,5 @@
 import reprlib
+import warnings
 from collections import UserDict
 from collections.abc import Iterable
 
@@ -120,7 +121,6 @@ def _get_preprocessors(
     *,
     cols,
     drop_null_fraction,
-    drop_if_unique=False,
     drop_if_constant,
     n_jobs,
     parse_numbers=False,
@@ -143,7 +143,6 @@ def _get_preprocessors(
             DropUninformative(
                 drop_null_fraction=drop_null_fraction,
                 drop_if_constant=drop_if_constant,
-                drop_if_unique=drop_if_unique,
             ),
             cols,
         ),
@@ -619,16 +618,6 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
         If set to true, drop columns that contain a single unique value. Note that
         missing values are considered as one additional distinct value.
 
-    drop_if_unique : bool, default=False
-        If set to true, drop columns that contain only unique values, i.e., the number
-        of unique values is equal to the number of rows in the column. Numeric columns
-        are never dropped.
-
-        .. deprecated:: 0.9.0
-        This functionality can drop informative columns and is unlikely to be
-        of use in practice. It is therefore deprecated and will be removed in a
-        future version.
-
     datetime_format : str, default=None
         The format to use when parsing dates. If None, the format is inferred.
 
@@ -705,7 +694,33 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
 
     Notes
     -----
-    The TableVectorizer applies a different transformation to each of several kinds of columns:
+    Before encoding, ``TableVectorizer`` applies to each column the same
+    preprocessing steps as :class:`Cleaner` (see its "Notes" section for
+    details), with some options always enabled:
+
+    - ``CleanNullStrings()``: replace strings used to represent missing values
+      (such as "N/A") with actual NULL values.
+
+    - :class:`DropUninformative`: drop columns that contain only missing values
+      (``drop_null_fraction``) or a single constant value (``drop_if_constant``).
+
+    - :class:`ToDatetime`: parse datetimes represented as strings, using
+      ``datetime_format`` if provided.
+
+    - :class:`DurationToFloat`: convert duration columns to a number of seconds.
+
+    - :class:`ToFloat`: convert numeric columns, and string columns whose
+      non-missing values can all be parsed as numbers, to ``float32``.
+
+    - ``CleanCategories()``: force consistent typing of categorical columns.
+
+    - ``ToStr()``: convert columns to strings unless they are numerical,
+      categorical, or datetime.
+
+    These steps are not applied to columns listed in ``specific_transformers``.
+
+    After cleaning, each column is dispatched to the proper encoders according
+    to the kind of columns:
 
     - `numeric`: floats, integers, and booleans.
     - `datetime`: datetimes and dates.
@@ -910,7 +925,6 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
         specific_transformers=(),
         drop_null_fraction=1.0,
         drop_if_constant=False,
-        drop_if_unique=False,
         datetime_format=None,
         null_strings=None,
         n_jobs=None,
@@ -928,7 +942,6 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
         self.n_jobs = n_jobs
         self.drop_null_fraction = drop_null_fraction
         self.drop_if_constant = drop_if_constant
-        self.drop_if_unique = drop_if_unique
         self.datetime_format = datetime_format
         self.null_strings = null_strings
 
@@ -972,6 +985,7 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
             The transformed input.
         """
         self._check_specific_columns()
+        self._warn_geometry_columns(X)
         self._make_pipeline()
         output = self._pipeline.fit_transform(X, y=y)
         self.all_outputs_ = sbd.column_names(output)
@@ -1026,6 +1040,28 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
             specific_columns.update(dict.fromkeys(cols, i))
         self._specific_columns = list(specific_columns.keys())
 
+    def _warn_geometry_columns(self, X):
+        # Check the dtype name rather than isinstance so that geopandas does
+        # not need to be imported.
+        if not (sbd.is_dataframe(X) and sbd.is_pandas(X)):
+            return
+        geometry_columns = [
+            sbd.name(col)
+            for col in sbd.to_column_list(X)
+            if sbd.dtype(col).name == "geometry"
+            and sbd.name(col) not in self._specific_columns
+        ]
+        if geometry_columns:
+            warnings.warn(
+                f"The columns {geometry_columns} have a 'geometry' dtype and "
+                "probably contain geometries, for example from GeoPandas. The "
+                "TableVectorizer treats these values as strings rather than using "
+                "their spatial information, which is unlikely to be useful. Consider "
+                "encoding them yourself, for example by extracting coordinates, "
+                "and passing them to 'specific_transformers', or dropping them.",
+                UserWarning,
+            )
+
     def _make_pipeline(self):
         def add_step(steps, transformer, cols, allow_reject=False):
             steps.append(
@@ -1044,7 +1080,6 @@ class TableVectorizer(TransformerMixin, SkrubBaseEstimator):
             cols=cols,
             drop_null_fraction=self.drop_null_fraction,
             drop_if_constant=self.drop_if_constant,
-            drop_if_unique=self.drop_if_unique,
             n_jobs=self.n_jobs,
             parse_numbers=True,
             cast_to_float32=True,
