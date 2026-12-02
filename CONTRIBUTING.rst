@@ -22,13 +22,6 @@ What to know before you begin
 To understand the purpose and goals behind skrub, please read our
 `vision statement <https://skrub-data.org/stable/vision.html>`_.
 
-If you're interested in the research behind skrub,
-we encourage you to explore these papers:
-
-- `Similarity Encoding for Learning with Dirty
-  Categorical Variables <https://hal.inria.fr/hal-01806175>`_
-- `Encoding High-Cardinality String Categorical
-  Variables <https://hal.inria.fr/hal-02171256v4>`_.
 
 How can I contribute?
 ---------------------
