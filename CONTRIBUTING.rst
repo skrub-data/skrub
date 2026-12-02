@@ -16,19 +16,28 @@ If you have any questions, feel free to reach out:
 - Join our community on `Discord <https://discord.gg/ABaPnm7fDC>`_ for general chat and Q&A.
 - Alternatively, you can `start a discussion on GitHub <https://github.com/skrub-data/skrub/discussions>`_.
 
-What to know before you begin
------------------------------
+Policy about AI usage in contributions
+--------------------------------------
 
-To understand the purpose and goals behind skrub, please read our
-`vision statement <https://skrub-data.org/stable/vision.html>`_.
+AI agents made writing code and finding bugs cheaper and faster.
+However, reviewing and triaging issues to allocate maintainers time is still a
+very time consuming process. As we want to ensure high code quality and maximize
+maintainability, PRs and issues are reviewed by a **human** maintainer.
 
-If you're interested in the research behind skrub,
-we encourage you to explore these papers:
+To avoid overwhelming the maintainers, we enforce the following policy on AI usage:
 
-- `Similarity Encoding for Learning with Dirty
-  Categorical Variables <https://hal.inria.fr/hal-01806175>`_
-- `Encoding High-Cardinality String Categorical
-  Variables <https://hal.inria.fr/hal-02171256v4>`_.
+- It is completely fine to use AI agents to generate code for an issue, but the
+contributor should still read, understand and be able to defend the choices made
+by their agent.
+- Opening an issue claiming that a fix is available does not mean that the issue will be
+assigned to the author, nor that the issue will be taken up in the short term.
+- skrub maintainers reserve full discretion over which issues can be taken up, and
+decide the priority of issues. If an issue is deemed to be "low priority", it may
+not sit without feedback from the maintainers for a long time.
+- PRs that are opened without prior agreement with the contributors will be closed.
+
+The intent of enforcing these rules is to lower the burden on the maintainers
+and ensure that skrub maintains a high level of code quality.
 
 How can I contribute?
 ---------------------
@@ -53,16 +62,21 @@ please:
 How to submit a bug report?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-To help us resolve the issue quickly, please include:
+To help us assess the priority the issue quickly, please include:
 
 - A **clear and descriptive title**.
 - A **summary of the expected result**.
-- Any **additional details** where the bug might occur or doesn't occur unexpectedly.
+- Any **additional details** where the bug might occur or doesn't occur unexpectedly, including if possible
+**how did you encounter the bug while using skrub**.
 - A **code snippet** that reproduces the issue, if applicable.
 - **Version information** for Python, skrub, and relevant dependencies (e.g., scikit-learn, numpy, pandas).
 
-How to write an example?
-^^^^^^^^^^^^^^^^^^^^^^^^^
+We prioritize issues that are accompanied by actual skrub use cases over issues
+without a practical example: it is more important to us to provide value to users
+rather than hunting every last bug in the library.
+
+How to write an example in the gallery?
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 We highly encourage contributors to add examples to the documentation
 when they add new features, or if they have a use case that is not yet covered
 in the documentation.
@@ -133,13 +147,14 @@ Before writing any code, make sure you have discussed your plans with the mainta
 You can do this by opening a new issue to discuss a specific improvement (as
 described above), or by commenting on an existing issue to express your interest in working on it.
 
-Be sure to get approval from the maintainers before you start coding, and especially
+Be sure to **get approval from the maintainers** before you start coding, and especially
 before opening any new pull requests (PRs). This helps prevent issues such as multiple
 people working on the same problem independently, or working on an issue that is
-not clearly defined. Without prior discussion, your PR may be closed for being out
+not clearly defined. Without prior discussion, **your PR may be closed** for being out
 of scope or unrelated to the problem at hand.
 
-Every PR should link to the issue it addresses.
+Every PR should link to the issue it addresses by writing ``Fixes #ISSUE_NUMBER``
+in the body of the PR.
 
 Setting up the environment
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
