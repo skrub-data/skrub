@@ -572,7 +572,7 @@ class DatetimeEncoder(SingleColumnTransformer):
         # Checking again which values are null if calling only transform
         not_nulls = ~sbd.is_null(column)
         # Replacing filled values back with nulls
-        null_mask = sbd.copy_index(column, sbd.all_null_like(sbd.to_float32(column)))
+        null_mask = sbd.copy_index(column, sbd.all_null_like(column, dtype="float32"))
 
         all_extracted = []
         new_features = []
