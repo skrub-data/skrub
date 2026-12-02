@@ -385,7 +385,11 @@ def test_cache_size(df_module, encoder):
         _ = encoder.transform(df[col])
 
     with open(
-        os.path.join(".cache", "intfloat-e5-small-v2_cached_outputs.pkl"), "rb"
+        os.path.join(
+            ".cache",
+            "sentence-transformers-paraphrase-albert-small-v2_cached_outputs.pkl",
+        ),
+        "rb",
     ) as f:
         cached_values = sbd.make_dataframe_like(pickle.load(f))
 
