@@ -816,3 +816,14 @@ def test_pandas_arrow_timestamp(pa_type):
         result["timestamp_session_id"].tolist()
         == expected["timestamp_session_id"].tolist()
     )
+
+
+def test_non_string_timestamp_column_name():
+    df = pd.DataFrame(
+        {
+            0: pd.to_datetime(["2024-01-01 10:00", "2024-01-01 10:10"]),
+            "user": [1, 1],
+        }
+    )
+    result = SessionEncoder(timestamp_col=0, split_by="user").fit_transform(df)
+    assert result["0_session_id"].tolist() == [0, 0]

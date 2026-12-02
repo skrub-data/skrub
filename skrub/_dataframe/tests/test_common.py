@@ -1134,3 +1134,44 @@ def test_to_float32_pandas_arrow_datetime(kind):
     assert out.dtype == np.float32
     assert out.isna().tolist() == [False, True, False]
     assert out.iloc[0] < out.iloc[2]
+
+
+def test_arrow_datetime_helpers_other_columns(df_module):
+    col = df_module.example_column
+    assert not ns.is_arrow_date(col)
+    assert ns.arrow_datetime_to_numpy(col) is col
+    col = ns.col(df_module.example_dataframe, "datetime-col")
+    assert not ns.is_arrow_date(col)
+    assert ns.arrow_datetime_to_numpy(col) is col
+
+
+@pytest.mark.skipif(
+    parse(pd.__version__) < parse("2.1"),
+    reason="pyarrow-backed datetimes are not treated as datetimes before pandas 2.1",
+)
+@pytest.mark.parametrize(
+    "kind, expected_dtype",
+    [
+        ("date32", "datetime64[ms]"),
+        ("date64", "datetime64[ms]"),
+        ("timestamp", "datetime64[us]"),
+        ("timestamp_paris", "datetime64[s, Europe/Paris]"),
+    ],
+)
+def test_arrow_datetime_to_numpy(kind, expected_dtype):
+    pa = pytest.importorskip("pyarrow")
+    pa_type = {
+        "date32": pa.date32(),
+        "date64": pa.date64(),
+        "timestamp": pa.timestamp("us"),
+        "timestamp_paris": pa.timestamp("s", "Europe/Paris"),
+    }[kind]
+    values = pd.to_datetime(["2020-01-02 00:00:00", None, "2021-03-04 05:06:07"])
+    if kind.startswith("date"):
+        values = values.normalize()
+    elif kind == "timestamp_paris":
+        values = values.tz_localize("Europe/Paris")
+    expected = pd.Series(values, name="d").astype(expected_dtype)
+    col = expected.astype(pd.ArrowDtype(pa_type))
+    assert ns.is_arrow_date(col) == kind.startswith("date")
+    pd.testing.assert_series_equal(ns.arrow_datetime_to_numpy(col), expected)
