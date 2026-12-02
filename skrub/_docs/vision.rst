@@ -13,6 +13,14 @@ and `polars <https://pola.rs>`__ dataframes, SQL databases, and more.
 
 |
 
+Going from raw data to ML-ready numerical features is a time-consuming process
+that requires time and effort from a data scientist. Pre-processing and feature
+engineering on the data may need to learn a state that should then be applied to
+unseen data, and data leakage must be avoided throughout this process.
+**Skrub** provides standalone transformers like the :class:`TableVectorizer` to
+ensure robust feature engineering and the :ref:`DataOps framework <user_guide_data_ops_index>`
+to build full end-to-end, stateful pipelines that embed custom code.
+
 Skrub is high-level, with a philosophy and API matching that of
 `scikit-learn <http://scikit-learn.org>`_. It strives to bridge the world
 of databases and machine learning, **enabling imperfect assembly and
@@ -24,11 +32,14 @@ In the long term, as skrub is built on higher-level APIs, it will make it
 easier for data scientists to use efficient database patterns and
 backends.
 
-Skrub seeks tradeoffs in terms of flexibility: its high-level APIs are by
+For its transformers, skrub seeks tradeoffs in terms of flexibility: they are by
 construction restrictive compared to directly manipulating dataframes.
 This is by design, as skrub does not aim to replace tools such as `Pandas
 <https://pandas.pydata.org>`__, `Ibis <https://ibis-project.org>`__,
 `DuckDB <https://duckdb.org/>`_.
+In situations that require dataframe manipulation, :ref:`DataOps <user_guide_data_ops_index>`
+provide the necessary degree of control, while retaining the same no-leakage
+guarantees as the :class:`~sklearn.pipeline.Pipeline`.
 
 To make things simpler, skrub uses defaults that are chosen empirically to
 give good machine learning, even though these are sometimes heuristic, as
