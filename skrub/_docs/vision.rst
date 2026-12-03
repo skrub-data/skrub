@@ -35,6 +35,15 @@ give good machine learning, even though these are sometimes heuristic, as
 in the :class:`TableVectorizer`. We keep the benchmarks used to choose the defaults
 in a separate `repository <https://github.com/skrub-data/skrub-benchmarks>`__.
 
+If you're interested in the research behind skrub,
+we encourage you to explore these papers:
+
+- `Similarity Encoding for Learning with Dirty
+  Categorical Variables <https://hal.inria.fr/hal-01806175>`_
+- `Encoding High-Cardinality String Categorical
+  Variables <https://hal.inria.fr/hal-02171256v4>`_.
+
+
 Roadmap
 =======
 
