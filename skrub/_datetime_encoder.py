@@ -54,8 +54,6 @@ def _is_date(col):
 @_is_date.specialize("pandas", argument_type="Column")
 def _is_date_pandas(col):
     col = sbd.drop_nulls(col)
-    if sbd.is_arrow_date(col):
-        return True
     if col.dt.tz is not None:
         return False
     return (col.dt.normalize() == col).all()
@@ -82,7 +80,7 @@ def _get_dt_feature(col, feature):
 @_get_dt_feature.specialize("pandas", argument_type="Column")
 def _get_dt_feature_pandas(col, feature):
     if feature == "total_seconds":
-        if sbd.is_arrow_date(col) or col.dt.tz is None:
+        if col.dt.tz is None:
             epoch = datetime(1970, 1, 1)
         else:
             epoch = datetime(1970, 1, 1, tzinfo=UTC)
@@ -491,6 +489,7 @@ class DatetimeEncoder(SingleColumnTransformer):
             raise RejectColumn(
                 f"Column {sbd.name(column)!r} does not have Date or Datetime dtype."
             )
+        column = sbd.arrow_datetime_to_numpy(column)
         if self.resolution is None:
             self.extracted_features_ = []
         else:
@@ -569,6 +568,11 @@ class DatetimeEncoder(SingleColumnTransformer):
             The extracted features.
         """
         check_is_fitted(self, "all_outputs_")
+        # Extract the features from datetime64 values: pyarrow needs a time zone
+        # database for the .dt accessors on time-zone-aware timestamps, which
+        # Windows lacks by default, and pandas does not implement .dt.tz for
+        # pyarrow dates.
+        column = sbd.arrow_datetime_to_numpy(column)
         name = sbd.name(column)
 
         # Checking again which values are null if calling only transform
