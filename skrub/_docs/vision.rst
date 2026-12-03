@@ -7,35 +7,33 @@ Vision: Where is skrub heading?
 Vision Statement
 ================
 
-The goal of skrub is to facilitate machine learning on tables:
-`pandas <https://pandas.pydata.org>`__
-and `polars <https://pola.rs>`__ dataframes, SQL databases, and more.
+Skrub is a Python package that makes it easier to do machine learning with dataframes.
+
+The development of skrub has three main objectives:
+
+- Provide robust and powerful tools for data cleaning and feature engineering
+  (such as the :class:`TableVectorizer`, and ensure these tools are compatible
+  with scikit-learn.
+- Enable a data leakage-resistant workflow through the construction of stateful
+  pipelines that can accept arbitrary code via the :ref:`DataOps framework <user_guide_data_ops_index>`.
+- Improve the package collaboratively through open source development.
 
 |
 
-Skrub is high-level, with a philosophy and API matching that of
-`scikit-learn <http://scikit-learn.org>`_. It strives to bridge the world
-of databases and machine learning, **enabling imperfect assembly and
-representation of data when it is noisy**, using the downstream
-target to guide assembly when possible (supervised learning for
-data assembly).
-
-In the long term, as skrub is built on higher-level APIs, it will make it
-easier for data scientists to use efficient database patterns and
-backends.
-
-Skrub seeks tradeoffs in terms of flexibility: its high-level APIs are by
-construction restrictive compared to directly manipulating dataframes.
-This is by design, as skrub does not aim to replace tools such as `Pandas
-<https://pandas.pydata.org>`__, `Ibis <https://ibis-project.org>`__,
-`DuckDB <https://duckdb.org/>`_.
-
-To make things simpler, skrub uses defaults that are chosen empirically to
-give good machine learning, even though these are sometimes heuristic, as
-in the :class:`TableVectorizer`. We keep the benchmarks used to choose the defaults
+Skrub is also built on rigorous academic work, which drives the choice of algorithms,
+methods and default parameters. We keep the benchmarks used to choose the defaults
 in a separate `repository <https://github.com/skrub-data/skrub-benchmarks>`__.
 
-If you're interested in the research behind skrub,
+About
+-----
+
+skrub is a project born from research and shares much of its DNA with `scikit-learn
+<https://scikit-learn.org>`__.
+We welcome feedback
+on successes and failures with the different techniques on real-world data, or
+suggestions for open datasets on which we can do better examples and empirical work.
+
+If you're interested in the research used to develop some of skrub's string encoders,
 we encourage you to explore these papers:
 
 - `Similarity Encoding for Learning with Dirty
@@ -43,6 +41,10 @@ we encourage you to explore these papers:
 - `Encoding High-Cardinality String Categorical
   Variables <https://hal.inria.fr/hal-02171256v4>`_.
 
+skrub received funding from French research projects: `DirtyData
+<https://project.inria.fr/dirtydata/>`_ (ANR-17-CE23-0018), `LearnI
+<https://anr.fr/Projet-ANR-20-CHIA-0026>`_ (ANR-20-CHIA-0026), and `P16
+<https://p16.inria.fr/fr/>`_.
 
 Roadmap
 =======
@@ -57,15 +59,13 @@ From shorter term to longer term:
 
 - Better support for time series
 
-- Data namespaces, lazy data loading, out of core computing using
-  database engines (e.g., duckdb)
+- Automatic table assembly and feature synthesis in databases
 
 - Join discovery to work in data lakes where the tables are not in a
   clean relational database
 
-- Automatic feature synthesis in databases, building on the assembling
-  features
-
+- Data namespaces, lazy data loading, out of core computing using
+  database engines (e.g., duckdb)
 
 Imputation is out of skrub's scope: scikit-learn implements transformers
 that perform imputation. Academic work has also shown that imputation is
