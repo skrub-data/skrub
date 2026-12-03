@@ -365,13 +365,20 @@ def test_categorical_features(df_module, encoder):
     assert len(sbd.column_names(out)) == 30
 
 
-def test_cache_size(df_module, encoder):
+def test_cache_size(df_module):
     df = df_module.make_dataframe(
         {
             "id": [1, 2, 3, 4, 5],
             "name": ["one", "two", "three", "four", "one"],
             "answer": ["yes", "no", "yes", "yes", "perhaps"],
         }
+    )
+
+    encoder = LLMEncoder(
+        model_name="sentence-transformers/paraphrase-albert-small-v2",
+        device="cpu",
+        use_caching=True,
+        cache_folder=".cache",
     )
 
     encoder.flush_cache()
@@ -391,9 +398,9 @@ def test_cache_size(df_module, encoder):
         ),
         "rb",
     ) as f:
-        cached_values = sbd.make_dataframe_like(pickle.load(f))
+        cached_values = pickle.load(f)
 
-    expected_cache = sbd.make_dataframe_like(
+    expected_cache = df_module.make_dataframe(
         {"values": ["one", "two", "three", "four", "yes", "no", "perhaps"]}
     )
 

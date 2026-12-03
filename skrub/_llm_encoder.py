@@ -354,18 +354,27 @@ class LLMEncoder(SingleColumnTransformer):
         return X_out
 
     def _vectorize_with_cache(self, column):
+        print(f"vectorizing {column} of type {type(column)}...")
         total_values = sbd.make_dataframe_like(column, {"values": column})
         unique_values = sbd.make_dataframe_like(column, {"values": sbd.unique(column)})
+        print("okay for total/unique values")
         outputs_path = os.path.join(
             self.cache_folder,
             self.model_name.replace("/", "-") + "_cached_outputs.pkl",
         )
-        temp_path = os.path.join(self.cache_folder, "temp_cache.parquet")
+        temp_path = os.path.join(self.cache_folder, "temp_cache.pkl")
 
         if os.path.exists(outputs_path):
-            with open(outputs_path) as f:
-                cached_values = pickle.load(f)
-            to_compute = unique_values.join(cached_values, on="values", how="anti")
+            print(f"getting cache for {column}")
+            with open(outputs_path, "rb") as f:
+                cached_values = sbd.make_dataframe_like(column, pickle.load(f))
+
+            if sbd.is_polars(column):
+                to_compute = unique_values.join(cached_values, on="values", how="anti")
+            else:
+                to_compute = unique_values.merge(
+                    cached_values, on="values", how="left_anti"
+                )
         else:
             cached_values = None
             to_compute = unique_values
@@ -373,25 +382,34 @@ class LLMEncoder(SingleColumnTransformer):
         print(f"Computing {to_compute.shape[0]}")
 
         if not sbd.is_empty_frame(to_compute):
-            new_cache = sbd.make_dataframe_like(
-                column, self._vectorize(to_compute["values"])
-            ).with_columns(to_compute)
+            emb = self._vectorize(to_compute["values"])
+            emb_df = sbd.make_dataframe_like(
+                to_compute, {str(i): emb[:, i] for i in range(emb.shape[1])}
+            )
+            new_cache = sbd.with_columns(emb_df, values=to_compute["values"])
             if cached_values is not None:
                 new_cache = sbd.concat(cached_values, new_cache)
-            with open(temp_path, "w") as f:
-                pickle.dump(new_cache, f)
-            os.rename(
-                temp_path,
-                outputs_path,
-            )
         else:
             new_cache = cached_values
 
+        with open(temp_path, "wb") as f:
+            pickle.dump(new_cache, f)
+
+        os.rename(
+            temp_path,
+            outputs_path,
+        )
+
         import numpy as np
 
-        X_out = sbd.to_numpy(
-            total_values.join(new_cache, how="left", on="values", coalesce=True)
-        )[:, 1:].astype(np.float32)
+        if sbd.is_polars(column):
+            out_df = total_values.join(
+                new_cache, how="left", on="values", coalesce=True
+            )
+        else:
+            out_df = total_values.merge(new_cache, how="left", on="values")
+
+        X_out = sbd.to_numpy(sbd.drop(out_df, "values")).astype(np.float32)
 
         return X_out
 
@@ -558,9 +576,12 @@ class LLMEncoder(SingleColumnTransformer):
         ]
 
     def flush_cache(self):
-        cache_file = os.path.join(
-            self.cache_folder,
-            self.model_name.replace("/", "-") + "_cached_outputs.pkl",
-        )
-        if os.path.exists(cache_file):
-            os.remove(cache_file)
+        if self.use_caching:
+            cache_file = os.path.join(
+                self.cache_folder,
+                self.model_name.replace("/", "-") + "_cached_outputs.pkl",
+            )
+            if os.path.exists(cache_file):
+                os.remove(cache_file)
+        else:
+            warnings.warn("This LLMEncoder is not set to use caching.")
