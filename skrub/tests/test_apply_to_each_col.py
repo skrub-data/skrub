@@ -16,6 +16,7 @@ from skrub._single_column_transformer import (
     RejectColumn,
     SingleColumnTransformer,
 )
+from skrub._utils import SparseOutputError
 
 
 class Mult(BaseEstimator):
@@ -257,3 +258,17 @@ def test_set_output_polars(pl_module):
     # see #1122 for details
     df = pl_module.make_dataframe({"x": ["a", "b", "c"]})
     ApplyToEachCol(OneHotEncoder(sparse_output=False)).fit_transform(df)
+
+
+def test_sparse_output(df_module):
+    # scikit-learn raises a ValueError when a transformer producing sparse data
+    # is configured to output a DataFrame. We replace it with a clearer error,
+    # with a custom type that can be recognized by DataOps to adapt their error
+    # message.
+    df = df_module.make_dataframe({"a": ["x", "y", "x"], "b": ["u", "v", "v"]})
+    with pytest.raises(
+        SparseOutputError, match="cannot be used with ApplyToCols"
+    ) as exc_info:
+        ApplyToEachCol(OneHotEncoder(sparse_output=True)).fit_transform(df)
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert any("on column 'a'" in note for note in exc_info.value.__notes__)
