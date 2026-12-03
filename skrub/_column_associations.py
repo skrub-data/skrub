@@ -284,9 +284,7 @@ def _compute_pearson(df):
     # Give columns unique names before computing correlations: pandas preserves
     # duplicate labels in DataFrame.corr, which makes name-based reshaping ambiguous.
     n_columns = sbd.shape(df)[1]
-    df_with_unique_names = sbd.set_column_names(
-        df, [str(i) for i in range(n_columns)]
-    )
+    df_with_unique_names = sbd.set_column_names(df, [str(i) for i in range(n_columns)])
     corr = sbd.pearson_corr(df_with_unique_names)
 
     column_indices = np.asarray(sbd.column_names(corr), dtype=np.intp)

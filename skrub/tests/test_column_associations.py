@@ -39,9 +39,7 @@ def test_column_associations_duplicate_column_names():
 
     associations = column_associations(df)
 
-    pairs = set(
-        zip(associations["left_column_idx"], associations["right_column_idx"])
-    )
+    pairs = set(zip(associations["left_column_idx"], associations["right_column_idx"]))
     assert pairs == {(0, 1), (0, 2), (1, 2)}
     pearson_by_pair = {
         (row.left_column_idx, row.right_column_idx): row.pearson_corr
