@@ -38,6 +38,15 @@ Bugfixes
   (``backend="optuna"`` or ``make_learner(choose=trial)``). Previously the
   grid was ignored and any value in the range could be sampled.
   :pr:`2473` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- pandas columns backed by pyarrow timestamp or date types (``pd.ArrowDtype``)
+  are now treated as datetimes with every pandas version >= 2.1: the
+  :class:`DatetimeEncoder` and :class:`SessionEncoder` accept them, the
+  :class:`TableVectorizer` encodes them as datetimes and the
+  :class:`TableReport` shows them as dates. Before, they were rejected or
+  one-hot encoded with pandas < 3, and made these objects fail with pandas 3.
+  Like other datetime columns, they are now rejected by :class:`ToStr` and the
+  string encoders. Nothing changes with pandas 2.0.
+  :pr:`2485` by :user:`Tushar Sharma <tushar-mahalya>`.
 
 Deprecations
 ------------
