@@ -26,11 +26,11 @@ maintainability, PRs and issues are reviewed by a **human** maintainer.
 
 To avoid overwhelming the maintainers, we enforce the following policy on AI usage:
 
-- It is completely fine to use AI agents to generate code for an issue, but the
-  contributor should still read, understand and be able to defend the choices made
-  by their agent.
+- It is completely fine to use AI agents to generate code, but the
+  contributor must be driving their agent and fully understand and be able to defend
+  all the design decisions and implementation details.
 - Opening an issue claiming that a fix is available does not mean that the issue will be
-  ssigned to the author, nor that the issue will be taken up in the short term.
+  assigned to the author, nor that the issue will be taken up in the short term.
 - skrub maintainers reserve full discretion over which issues can be taken up, and
   decide the priority of issues. If an issue is deemed to be "low priority", it may
   sit without feedback from the maintainers for a long time.
@@ -66,14 +66,14 @@ To help us assess the priority the issue quickly, please include:
 
 - A **clear and descriptive title**.
 - A **summary of the expected result**.
-- Any **additional details** where the bug might occur or doesn't occur unexpectedly, including if possible
-**how you encountered the bug while using skrub**.
+- Any **additional details** where the bug might occur or doesn't occur unexpectedly, including
+  **how you encountered the bug while using skrub**.
 - A **code snippet** that reproduces the issue, if applicable.
 - **Version information** for Python, skrub, and relevant dependencies (e.g., scikit-learn, numpy, pandas).
 
 We prioritize issues that are accompanied by actual skrub use cases over issues
-without a practical example: it is more important to us to provide value to users
-rather than hunting every last bug in the library.
+without a practical example: our goal is to provide value to users
+who actually rely on skrub in their own project.
 
 How to write an example in the gallery?
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -150,7 +150,7 @@ described above), or by commenting on an existing issue to express your interest
 Be sure to **get approval from the maintainers** before you start coding, and especially
 before opening any new pull requests (PRs). This helps prevent issues such as multiple
 people working on the same problem independently, or working on an issue that is
-not clearly defined. Without prior discussion, **your PR may be closed** for being out
+not clearly defined. Without prior discussion, **your PR will be closed** for being out
 of scope or unrelated to the problem at hand.
 
 Every PR should link to the issue it addresses by writing ``Fixes #ISSUE_NUMBER``
