@@ -1172,6 +1172,8 @@ def test_arrow_datetime_to_numpy(kind, expected_dtype):
     elif kind == "timestamp_paris":
         values = values.tz_localize("Europe/Paris")
     expected = pd.Series(values, name="d").astype(expected_dtype)
-    col = expected.astype(pd.ArrowDtype(pa_type))
+    # pandas 3.0 can write into the original datetime64 values (NaT becomes 0)
+    # when casting them to a pyarrow type, so we cast a copy.
+    col = expected.copy(deep=True).astype(pd.ArrowDtype(pa_type))
     assert ns.is_arrow_date(col) == kind.startswith("date")
     pd.testing.assert_series_equal(ns.arrow_datetime_to_numpy(col), expected)
