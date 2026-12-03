@@ -12,7 +12,7 @@ Skrub is a Python package that makes it easier to do machine learning with dataf
 The development of skrub has three main objectives:
 
 - Provide robust and powerful tools for data cleaning and feature engineering
-  (such as the :class:`TableVectorizer`, and ensure these tools are compatible
+  (such as the :class:`TableVectorizer`), and ensure these tools are compatible
   with scikit-learn.
 - Enable a data leakage-resistant workflow through the construction of stateful
   pipelines that can accept arbitrary code via the :ref:`DataOps framework <user_guide_data_ops_index>`.
