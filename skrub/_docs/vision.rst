@@ -15,8 +15,8 @@ The development of skrub has three main objectives:
   (such as the :class:`TableVectorizer`, and ensure these tools are compatible
   with scikit-learn.
 - Enable a data leakage-resistant workflow through the construction of stateful
-  pipelines that can accept arbitrary code via the :ref:`DataOps framework <user_guide_data_ops_index>`
-- Do so in a collaborative fashion through open source development.
+  pipelines that can accept arbitrary code via the :ref:`DataOps framework <user_guide_data_ops_index>`.
+- Improve the package collaboratively through open source development.
 
 |
 
