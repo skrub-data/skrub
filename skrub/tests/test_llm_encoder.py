@@ -12,6 +12,7 @@ disabling the filterwarnings in pyproject.toml to see if any deprecation
 warnings are being raised.
 """
 
+import os
 import pickle
 import sys
 import time
@@ -362,3 +363,47 @@ def test_categorical_features(df_module, encoder):
 
     out = encoder.fit(df["categorical"][:4]).transform(df["categorical"][4:])
     assert len(sbd.column_names(out)) == 30
+
+
+def test_cache_size(df_module):
+    df = df_module.make_dataframe(
+        {
+            "id": [1, 2, 3, 4, 5],
+            "name": ["one", "two", "three", "four", "one"],
+            "answer": ["yes", "no", "yes", "yes", "perhaps"],
+        }
+    )
+
+    encoder = LLMEncoder(
+        model_name="sentence-transformers/paraphrase-albert-small-v2",
+        device="cpu",
+        use_caching=True,
+        cache_folder=".cache",
+    )
+
+    encoder.flush_cache()
+
+    string_cols = ["name", "answer"]
+
+    for col in string_cols:
+        _ = encoder.fit_transform(df[col], [])
+
+    for col in string_cols:
+        _ = encoder.transform(df[col])
+
+    with open(
+        os.path.join(
+            ".cache",
+            "sentence-transformers-paraphrase-albert-small-v2_cached_outputs.pkl",
+        ),
+        "rb",
+    ) as f:
+        cached_values = pickle.load(f)
+
+    expected_cache = df_module.make_dataframe(
+        {"values": ["one", "two", "three", "four", "yes", "no", "perhaps"]}
+    )
+
+    df_module.assert_column_equal(
+        cached_values["values"].sort(), expected_cache["values"].sort()
+    )
