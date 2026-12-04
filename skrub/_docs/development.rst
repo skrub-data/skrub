@@ -12,7 +12,6 @@ facilitate learning on databases.
 .. toctree::
 
     vision
-    about
     CONTRIBUTING
     tutorial_example
     RELEASE_PROCESS
