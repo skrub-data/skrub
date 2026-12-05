@@ -284,12 +284,25 @@ def _compute_pearson(df):
     # Give columns unique names before computing correlations: pandas preserves
     # duplicate labels in DataFrame.corr, which makes name-based reshaping ambiguous.
     n_columns = sbd.shape(df)[1]
+    # Keep the index dtype consistent with the indices generated for Cramer's V.
+    # Older NumPy versions use int32 for triu_indices, which Polars preserves and
+    # requires to match the join key dtype.
+    index_dtype = np.triu_indices(n_columns, k=1)[0].dtype
     df_with_unique_names = sbd.set_column_names(df, [str(i) for i in range(n_columns)])
     corr = sbd.pearson_corr(df_with_unique_names)
+    if sbd.shape(corr)[0] == 0:
+        return sbd.make_dataframe_like(
+            df,
+            {
+                "left_column_idx": np.array([], dtype=index_dtype),
+                "right_column_idx": np.array([], dtype=index_dtype),
+                "pearson_corr": np.array([], dtype=np.float64),
+            },
+        )
 
-    column_indices = np.asarray(sbd.column_names(corr), dtype=np.intp)
     correlations = sbd.to_numpy(corr)
     left, right = np.triu_indices_from(correlations, k=1)
+    column_indices = np.asarray(sbd.column_names(corr), dtype=index_dtype)
     return sbd.make_dataframe_like(
         df,
         {

@@ -50,6 +50,16 @@ def test_column_associations_duplicate_column_names():
     )
 
 
+@skip_polars_installed_without_pyarrow
+def test_column_associations_without_numeric_columns(df_module):
+    df = df_module.make_dataframe({"x": ["a", "b"], "y": ["c", "d"]})
+
+    associations = column_associations(df)
+
+    assert sbd.to_list(sbd.col(associations, "left_column_idx")) == [0]
+    assert sbd.to_list(sbd.col(associations, "right_column_idx")) == [1]
+
+
 def test_column_associations_without_pearson(df_module):
     df = df_module.make_dataframe({"x": [0, 1], "y": [0, 1]})
 
