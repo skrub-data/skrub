@@ -175,6 +175,7 @@ def variance_threshold_table(df_module):
             "constant_float": [2.5, 2.5, 2.5],
             "constant_str": ["const", "const", "const"],
             "constant_with_nulls": [1.0, 1.0, np.nan],
+            "all_nulls": [np.nan, np.nan, np.nan],
         }
     )
 
@@ -211,6 +212,12 @@ def variance_threshold_table(df_module):
             dict(drop_if_constant=True, variance_threshold=0.5),
             "constant_str",
             [],
+        ),
+        # columns with only missing values are left to drop_null_fraction
+        (
+            dict(drop_null_fraction=None, variance_threshold=0),
+            "all_nulls",
+            [np.nan, np.nan, np.nan],
         ),
         # the variance check does not depend on drop_if_constant
         (
