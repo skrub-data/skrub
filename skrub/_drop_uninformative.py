@@ -61,8 +61,6 @@ class DropUninformative(SingleColumnTransformer):
       all values must be null for the column to be dropped).
     - The column includes only one unique value (the column is constant). Missing
       values are considered a separate value.
-    - The column is numeric and the variance of its non-missing values is lower
-      than or equal to ``variance_threshold``.
 
     Because the variance is computed only on the non-missing values, the two
     checks on constant columns can behave differently when there are missing
@@ -93,23 +91,6 @@ class DropUninformative(SingleColumnTransformer):
     []
     >>> du.fit_transform(df["col2"])
     []
-
-    Numeric columns with a low variance can be dropped with
-    ``variance_threshold``. Missing values are ignored when computing the
-    variance:
-
-    >>> df = pd.DataFrame({"col1": [1.0, 1.0, None], "col2": [1.0, 1.1, 1.2]})
-    >>> du = DropUninformative(variance_threshold=0.01)
-    >>> du.fit_transform(df["col1"])
-    []
-    >>> du.fit_transform(df["col2"])
-    []
-    >>> du = DropUninformative(variance_threshold=0.001)
-    >>> du.fit_transform(df["col2"])
-    0    1.0
-    1    1.1
-    2    1.2
-    Name: col2, dtype: float64
     """
 
     def __init__(

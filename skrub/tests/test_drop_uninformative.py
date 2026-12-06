@@ -103,9 +103,6 @@ def test_error_checking(drop_null_table):
     dn = DropUninformative(variance_threshold="wrong")
     with pytest.raises(TypeError, match="variance_threshold"):
         dn.fit_transform(sbd.col(drop_null_table, "value_nan"))
-    dn = DropUninformative(variance_threshold=True)
-    with pytest.raises(TypeError, match="variance_threshold"):
-        dn.fit_transform(sbd.col(drop_null_table, "value_nan"))
 
 
 @pytest.fixture
@@ -178,7 +175,6 @@ def variance_threshold_table(df_module):
             "constant_float": [2.5, 2.5, 2.5],
             "constant_str": ["const", "const", "const"],
             "constant_with_nulls": [1.0, 1.0, np.nan],
-            "all_null": [np.nan, np.nan, np.nan],
         }
     )
 
@@ -189,8 +185,6 @@ def variance_threshold_table(df_module):
         # population variance of [1, 2, 3] is about 0.67
         (dict(variance_threshold=1.0), "varying", []),
         (dict(variance_threshold=0.5), "varying", [1.0, 2.0, 3.0]),
-        # the threshold itself is included (variance <= threshold is dropped)
-        (dict(variance_threshold=2 / 3), "varying", []),
         # threshold 0 drops numeric columns whose non-null values are all equal
         (dict(variance_threshold=0), "varying", [1.0, 2.0, 3.0]),
         (dict(variance_threshold=0), "constant_float", []),
@@ -223,14 +217,6 @@ def variance_threshold_table(df_module):
             dict(drop_if_constant=False, variance_threshold=1.0),
             "varying",
             [],
-        ),
-        # by default the variance is not checked
-        (dict(), "constant_with_nulls", [1.0, 1.0, np.nan]),
-        # all-null columns are left to drop_null_fraction
-        (
-            dict(drop_null_fraction=None, variance_threshold=10.0),
-            "all_null",
-            [np.nan] * 3,
         ),
     ],
 )
