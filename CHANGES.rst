@@ -261,10 +261,10 @@ New Features
   accepted if ``accept_numeric="all"``. Previous default behavior is maintained by
   setting ``accept_numeric=None``.
   :pr:`2252` by :user:`Lisa McBride <lisaleemcb>`.
-- :class:`DropUninformative` now has a ``variance_threshold`` parameter. When
-  ``drop_if_constant=True``, numeric columns without missing values whose
-  variance is lower than the threshold are dropped. The default of 0 keeps the
-  previous behavior.
+- :class:`DropUninformative` now has a ``variance_threshold`` parameter. Numeric
+  columns whose variance (computed on the non-missing values) is lower than or
+  equal to the threshold are dropped. The check is independent of
+  ``drop_if_constant``, and the default of ``None`` disables it.
   :pr:`2383` by :user:`m4nn2609-dot`.
 
 Changes
