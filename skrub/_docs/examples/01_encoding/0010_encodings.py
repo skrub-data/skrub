@@ -28,6 +28,9 @@ We study the case of predicting wages using the
 .. |DatetimeEncoder| replace::
     :class:`~skrub.DatetimeEncoder`
 
+.. |StringEncoder| replace::
+    :class:`skrub.StringEncoder`
+
 .. |HGBR| replace::
     :class:`~sklearn.ensemble.HistGradientBoostingRegressor`
 
@@ -38,7 +41,7 @@ We study the case of predicting wages using the
      :func:`~sklearn.inspection.permutation_importance`
 """
 
-###############################################################################
+# %%
 # Easy learning on a dataframe
 # ----------------------------
 #
@@ -62,7 +65,7 @@ employees = pd.read_csv(file_path)
 X = employees.drop(columns="current_annual_salary")
 y = employees["current_annual_salary"]
 
-###############################################################################
+# %%
 # Most machine-learning algorithms work with arrays of numbers. The
 # challenge here is that the ``employees`` dataframe is a heterogeneous
 # set of columns: some are numerical (``'year_first_hired'``), some dates
@@ -106,13 +109,13 @@ vectorizer = TableVectorizer()
 vectorized_X = vectorizer.fit_transform(X)
 vectorized_X
 
-###############################################################################
+# %%
 # From our 8 columns, the |TableVectorizer| has extracted 143 numerical
 # features. Most of them are one-hot encoded representations of the categorical
 # features. For example, we can see that 3 columns ``'gender_F'``, ``'gender_M'``,
 # ``'gender_nan'`` were created to encode the ``'gender'`` column.
 
-###############################################################################
+# %%
 # By performing appropriate transformations on our complex data, the |TableVectorizer|
 # produced numeric features that we can use for machine-learning:
 
@@ -120,13 +123,13 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 HistGradientBoostingRegressor().fit(vectorized_X, y)
 
-###############################################################################
+# %%
 # The |TableVectorizer| bridges the gap between tabular data and machine-learning
 # pipelines. It allows us to apply a machine-learning estimator to our dataframe without
 # manual data wrangling and feature extraction.
 #
 
-###############################################################################
+# %%
 # Inspecting the TableVectorizer
 # ------------------------------
 #
@@ -140,46 +143,46 @@ HistGradientBoostingRegressor().fit(vectorized_X, y)
 #   |DatetimeEncoder|
 # - low-cardinality categorical columns: one-hot encoding
 # - high-cardinality categorical columns: a simple and effective text representation
-#   pipeline provided by the |GapEncoder|
+#   pipeline provided by the |StringEncoder|
 
 vectorizer
 
-###############################################################################
+# %%
 # We can inspect which transformation was chosen for each column and retrieve the
 # fitted transformer. ``vectorizer.kind_to_columns_`` provides an overview of how the
 # vectorizer categorized columns in our input:
 
 vectorizer.kind_to_columns_
 
-###############################################################################
+# %%
 # The reverse mapping is given by:
 
 vectorizer.column_to_kind_
 
-###############################################################################
+# %%
 # ``vectorizer.transformers_`` gives us a dictionary which maps column names to the
 # corresponding transformer.
 
 vectorizer.transformers_["date_first_hired"]
 
-###############################################################################
+# %%
 # We can also see which features in the vectorizer's output were derived from a given
 # input column.
 
 vectorizer.input_to_outputs_["date_first_hired"]
 
-###############################################################################
+# %%
 
 vectorized_X[vectorizer.input_to_outputs_["date_first_hired"]]
 
-###############################################################################
+# %%
 # Finally, we can go in the opposite direction: given a column in the input, find out
 # from which input column it was derived.
 
 vectorizer.output_to_input_["department_BOA"]
 
 
-###############################################################################
+# %%
 # Dataframe preprocessing
 # ~~~~~~~~~~~~~~~~~~~~~~~
 #
@@ -188,12 +191,12 @@ vectorizer.output_to_input_["department_BOA"]
 
 vectorizer.column_to_kind_["date_first_hired"]
 
-###############################################################################
+# %%
 # But looking closer at our original dataframe, it was encoded as a string.
 
 X["date_first_hired"]
 
-###############################################################################
+# %%
 # Note the ``dtype: object`` in the output above.
 # Before applying the transformers we specify, the |TableVectorizer| performs a few
 # preprocessing steps.
@@ -207,15 +210,15 @@ X["date_first_hired"]
 
 vectorizer.all_processing_steps_["date_first_hired"]
 
-###############################################################################
+# %%
 # These preprocessing steps depend on the column:
 
 vectorizer.all_processing_steps_["department"]
 
-###############################################################################
+# %%
 
 
-###############################################################################
+# %%
 # A simple Pipeline for tabular data
 # ----------------------------------
 #
@@ -235,7 +238,7 @@ scores = results["test_score"]
 print(f"R2 score:  mean: {np.mean(scores):.3f}; std: {np.std(scores):.3f}")
 print(f"mean fit time: {np.mean(results['fit_time']):.3f} seconds")
 
-###############################################################################
+# %%
 # Specializing the TableVectorizer for HistGradientBoosting
 # ---------------------------------------------------------
 #
@@ -284,12 +287,12 @@ scores = results["test_score"]
 print(f"R2 score:  mean: {np.mean(scores):.3f}; std: {np.std(scores):.3f}")
 print(f"mean fit time: {np.mean(results['fit_time']):.3f} seconds")
 
-###############################################################################
+# %%
 # We can see that this new pipeline achieves a similar score but is fitted much faster.
 # This is mostly due to replacing |GapEncoder| with |MinHashEncoder| (however this makes
 # the features less interpretable).
 
-###############################################################################
+# %%
 # Feature importances in the statistical model
 # --------------------------------------------
 #
@@ -307,14 +310,15 @@ print(f"mean fit time: {np.mean(results['fit_time']):.3f} seconds")
 # First, we train another scikit-learn regressor, the |RandomForestRegressor|:
 
 from sklearn.ensemble import RandomForestRegressor
+from skrub import GapEncoder
 
-vectorizer = TableVectorizer()  # now using the default GapEncoder
+vectorizer = TableVectorizer(high_cardinality=GapEncoder())  # now using the GapEncoder instead of the default StringEncoder
 regressor = RandomForestRegressor(n_estimators=50, max_depth=20, random_state=0)
 
 pipeline = make_pipeline(vectorizer, regressor)
 pipeline.fit(X, y)
 
-###############################################################################
+# %%
 # We are retrieving the feature importances:
 
 avg_importances = regressor.feature_importances_
@@ -323,7 +327,7 @@ std_importances = np.std(
 )
 indices = np.argsort(avg_importances)[::-1]
 
-###############################################################################
+# %%
 # And plotting the results:
 
 import matplotlib.pyplot as plt
@@ -345,14 +349,14 @@ plt.title("Feature importances")
 plt.tight_layout(pad=1)
 plt.show()
 
-###############################################################################
+# %%
 # The |GapEncoder| creates feature names that show the first 3 most important words in
 # the topic associated with each feature. As we can see in the plot above, this helps
 # inspecting the model. If we had used a |MinHashEncoder| instead, the features would be
 # much less helpful, with names such as ``employee_position_title_0``,
 # ``employee_position_title_1``, etc.
 
-###############################################################################
+# %%
 # We can see that features such the time elapsed since being hired, having a full-time
 # employment, and the position, seem to be the most informative for prediction. However,
 # feature importances must not be over-interpreted -- they capture statistical
@@ -363,7 +367,7 @@ plt.show()
 # <https://scikit-learn.org/dev/auto_examples/inspection/plot_permutation_importance.html#sphx-glr-auto-examples-inspection-plot-permutation-importance-py>`_.
 # In general we should prefer |permutation importances|, but it is a slower method.
 
-###############################################################################
+# %%
 # Conclusion
 # ----------
 #
