@@ -107,6 +107,7 @@ def plot_box_results(named_results):
         "AUC distribution across folds (higher is better)",
         size=14,
     )
+    plt.tight_layout()
     plt.show()
 
 results = []
