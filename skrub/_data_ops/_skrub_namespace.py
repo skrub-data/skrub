@@ -1743,7 +1743,7 @@ class SkrubNamespace:
         >>> classifier = skrub.choose_from(
         ...     {
         ...         "logreg": LogisticRegression(
-        ...             C=skrub.choose_float(0.001, 100, log=True, name="C")
+        ...             tol=skrub.choose_float(1e-4, 1e-1, log=True, name="tol")
         ...         ),
         ...         "rf": RandomForestClassifier(
         ...             n_estimators=skrub.choose_int(20, 400, name="N 🌴")
@@ -1756,7 +1756,7 @@ class SkrubNamespace:
         - dim_reduction: 'PCA'
           n_components: choose_int(5, 100, log=True, name='n_components')
           classifier: 'logreg'
-          C: choose_float(0.001, 100, log=True, name='C')
+          tol: choose_float(0.0001, 0.1, log=True, name='tol')
         - dim_reduction: 'PCA'
           n_components: choose_int(5, 100, log=True, name='n_components')
           classifier: 'rf'
@@ -1764,7 +1764,7 @@ class SkrubNamespace:
         - dim_reduction: 'SelectKBest'
           k: choose_int(5, 100, log=True, name='k')
           classifier: 'logreg'
-          C: choose_float(0.001, 100, log=True, name='C')
+          tol: choose_float(0.0001, 0.1, log=True, name='tol')
         - dim_reduction: 'SelectKBest'
           k: choose_int(5, 100, log=True, name='k')
           classifier: 'rf'
@@ -1774,7 +1774,7 @@ class SkrubNamespace:
         (marked by ``-``) in the list above, then a value for each of the
         hyperparameters listed (used) in that entry. For example note that the
         configurations that use the random forest do not list the
-        hyperparameter ``C`` which is used only by the logistic regression.
+        hyperparameter ``tol`` which is used only by the logistic regression.
         """
 
         return describe_param_grid(self._data_op)
@@ -1797,7 +1797,7 @@ class SkrubNamespace:
         >>> X, y = skrub.X(), skrub.y()
         >>> selector = SelectKBest(k=skrub.choose_int(4, 20, log=True, name='k'))
         >>> logistic = LogisticRegression(
-        ...     C=skrub.choose_float(0.1, 10.0, log=True, name="C"),
+        ...     tol=skrub.choose_float(1e-4, 1e-1, log=True, name="tol"),
         ... )
         >>> rf = RandomForestClassifier(
         ...     n_estimators=skrub.choose_int(3, 30, log=True, name="N 🌴"),
@@ -1808,7 +1808,7 @@ class SkrubNamespace:
         ... )
         >>> pred = X.skb.apply(selector, y=y).skb.apply(classifier, y=y)
         >>> print(pred.skb.describe_defaults())
-        {'k': 9, 'C': 1.0..., 'classifier': 'logistic'}
+        {'k': 9, 'tol': 0.00316..., 'classifier': 'logistic'}
         """
         from ._evaluation import choice_graph, eval_choices
         from ._inspection import describe_params
@@ -2466,7 +2466,7 @@ class SkrubNamespace:
 
         >>> X_a, y_a = make_classification(random_state=0)
         >>> X, y = skrub.X(X_a), skrub.y(y_a)
-        >>> logistic = LogisticRegression(C=skrub.choose_from([0.1, 10.0], name="C"))
+        >>> logistic = LogisticRegression(tol=skrub.choose_from([1e-4, 1e-1], name="tol"))
         >>> rf = RandomForestClassifier(
         ...     n_estimators=skrub.choose_from([3, 30], name="N 🌴"),
         ...     random_state=0,
@@ -2477,19 +2477,19 @@ class SkrubNamespace:
         >>> pred = X.skb.apply(classifier, y=y)
         >>> print(pred.skb.describe_param_grid())
         - classifier: 'logistic'
-          C: [0.1, 10.0]
+          tol: [0.0001, 0.1]
         - classifier: 'rf'
           N 🌴: [3, 30]
         - classifier: 'dummy'
 
         >>> search = pred.skb.make_grid_search(fitted=True)
         >>> search.results_
-              C   N 🌴 classifier mean_test_score
-        0   NaN  30.0         rf             0.89
-        1   0.1   NaN   logistic             0.84
-        2  10.0   NaN   logistic             0.80
-        3   NaN   3.0         rf             0.65
-        4   NaN   NaN      dummy             0.50
+              tol   N 🌴 classifier  mean_test_score
+        0     NaN  30.0         rf             0.89
+        1  0.1000   NaN   logistic             0.86
+        2  0.0001   NaN   logistic             0.81
+        3     NaN   3.0         rf             0.65
+        4     NaN   NaN      dummy             0.50
 
         If the DataOp contains some numeric ranges (``choose_float``,
         ``choose_int``), either discretize them by providing the ``n_steps``
@@ -2497,19 +2497,19 @@ class SkrubNamespace:
         ``make_grid_search``.
 
         >>> logistic = LogisticRegression(
-        ...     C=skrub.choose_float(0.1, 10.0, log=True, n_steps=5, name="C")
+        ...     tol=skrub.choose_float(1e-4, 1e-1, log=True, n_steps=5, name="tol")
         ... )
         >>> pred = X.skb.apply(logistic, y=y)
         >>> print(pred.skb.describe_param_grid())
-        - C: choose_float(0.1, 10.0, log=True, n_steps=5, name='C')
+        - tol: choose_float(0.0001, 0.1, log=True, n_steps=5, name='tol')
         >>> search = pred.skb.make_grid_search(fitted=True)
         >>> search.results_
-            C	mean_test_score
-        0	0.100000	0.84
-        1	0.316228	0.83
-        2	1.000000	0.81
-        3	3.162278	0.80
-        4	10.000000	0.80
+                tol  mean_test_score
+        0  0.100000             0.86
+        1  0.017783             0.82
+        2  0.000100             0.81
+        3  0.000562             0.81
+        4  0.003162             0.81
 
         Please refer to the examples gallery for an in-depth explanation.
         """  # noqa: E501
@@ -2721,7 +2721,7 @@ class SkrubNamespace:
         >>> X_a, y_a = make_classification(random_state=0)
         >>> X, y = skrub.X(X_a), skrub.y(y_a)
         >>> selector = SelectKBest(k=skrub.choose_int(4, 20, log=True, name='k'))
-        >>> logistic = LogisticRegression(C=skrub.choose_float(0.1, 10.0, log=True, name="C"))
+        >>> logistic = LogisticRegression(tol=skrub.choose_float(1e-4, 1e-1, log=True, name="tol"))
         >>> rf = RandomForestClassifier(
         ...     n_estimators=skrub.choose_int(3, 30, log=True, name="N 🌴"),
         ...     random_state=0,
@@ -2733,7 +2733,7 @@ class SkrubNamespace:
         >>> print(pred.skb.describe_param_grid())
         - k: choose_int(4, 20, log=True, name='k')
           classifier: 'logistic'
-          C: choose_float(0.1, 10.0, log=True, name='C')
+          tol: choose_float(0.0001, 0.1, log=True, name='tol')
         - k: choose_int(4, 20, log=True, name='k')
           classifier: 'rf'
           N 🌴: choose_int(3, 30, log=True, name='N 🌴')
@@ -2742,13 +2742,13 @@ class SkrubNamespace:
 
         >>> search = pred.skb.make_randomized_search(fitted=True, random_state=0)
         >>> search.results_
-            k         C  N 🌴 classifier  mean_test_score
-        0   4  4.626363  NaN   logistic             0.92
-        1  16       NaN  6.0         rf             0.90
+            k       tol  N 🌴 classifier  mean_test_score
+        0  16       NaN  6.0         rf             0.90
+        1   4  0.031467  NaN   logistic             0.89
         2  11       NaN  7.0         rf             0.88
-        3   7  3.832217  NaN   logistic             0.87
-        4  10  4.881255  NaN   logistic             0.85
-        5  20  3.965675  NaN   logistic             0.80
+        3   7  0.023723  NaN   logistic             0.87
+        4  10  0.034103  NaN   logistic             0.86
+        5  20  0.024973  NaN   logistic             0.81
         6  14       NaN  3.0         rf             0.77
         7   4       NaN  NaN      dummy             0.50
         8  10       NaN  NaN      dummy             0.50

@@ -195,7 +195,7 @@ class Choice(BaseChoice):
         >>> predictor = estimator_kind.match(
         ...     {
         ...         "logistic": LogisticRegression(
-        ...             **skrub.choose_float(0.01, 10.0, log=True, name="C")
+        ...             **skrub.choose_float(1e-4, 1e-1, log=True, name="tol")
         ...         ),
         ...         "hgb": HistGradientBoostingClassifier(
         ...             **skrub.choose_float(0.01, 0.9, log=True, name="learning_rate")
@@ -214,7 +214,7 @@ class Choice(BaseChoice):
         - k: choose_int(15, 25, name='k')
           estimator: 'logistic'
           string__n_components: choose_int(5, 20, name='string__n_components')
-          C: choose_float(0.01, 10.0, log=True, name='C')
+          tol: choose_float(0.0001, 0.1, log=True, name='tol')
         - k: choose_int(15, 25, name='k')
           estimator: 'hgb'
           minhash__n_components: choose_int(10, 30, name='minhash__n_components')
@@ -223,7 +223,7 @@ class Choice(BaseChoice):
         In the grid above, we see that we have 2 different families of
         configurations: one for the logistic regression and one for the
         gradient boosting. For example we do not have entries with a value for
-        both ``C`` and ``minhash__n_components`` because the logistic
+        both ``tol`` and ``minhash__n_components`` because the logistic
         regression and the minhash are never used together.
 
         The keys in the provided mapping must correspond to the possible

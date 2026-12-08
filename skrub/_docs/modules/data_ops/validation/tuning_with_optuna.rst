@@ -47,7 +47,7 @@ We start by defining a DataOp containing choices:
 >>> X_a, y_a = make_classification(random_state=0)
 >>> X, y = skrub.X(X_a), skrub.y(y_a)
 >>> selector = SelectKBest(k=skrub.choose_int(4, 20, log=True, name='k'))
->>> logistic = LogisticRegression(C=skrub.choose_float(0.1, 10.0, log=True, name="C"))
+>>> logistic = LogisticRegression(tol=skrub.choose_float(1e-4, 1e-1, log=True, name="tol"))
 >>> hgb = HistGradientBoostingClassifier(
 ...    learning_rate=skrub.choose_float(.01, .5, log=True, name="learning_rate"),
 ...    random_state=0,
@@ -59,7 +59,7 @@ We start by defining a DataOp containing choices:
 >>> print(pred.skb.describe_param_grid())
 - k: choose_int(4, 20, log=True, name='k')
   classifier: 'logistic'
-  C: choose_float(0.1, 10.0, log=True, name='C')
+  tol: choose_float(0.0001, 0.1, log=True, name='tol')
 - k: choose_int(4, 20, log=True, name='k')
   classifier: 'hgb'
   learning_rate: choose_float(0.01, 0.5, log=True, name='learning_rate')
@@ -75,11 +75,11 @@ Running optuna search for study skrub_randomized_search_c4af73b2-45fb-49ca-9f06-
 It is possible to access the same parameters as with the default backend:
 
 >>> search.results_  # doctest: +SKIP
-    k         C  learning_rate classifier  mean_test_score
+    k       tol  learning_rate classifier  mean_test_score
 0   4       NaN       0.013146        hgb             0.93
 1   4       NaN       0.040454        hgb             0.92
 2  19       NaN       0.019968        hgb             0.92
-3   4  0.645966            NaN   logistic             0.92
+3   4  0.000646            NaN   logistic             0.92
 4   4       NaN       0.023337        hgb             0.92
 5   8       NaN       0.097994        hgb             0.90
 6   9       NaN       0.104104        hgb             0.88

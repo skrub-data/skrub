@@ -459,7 +459,7 @@ def test_update_h_matches_whole_topics_formula(rescale_W, shape_prior, scale_pri
     rng = np.random.default_rng(0)
     dense_counts = rng.poisson(0.2, size=(40, 120)).astype(np.float64)
     dense_counts[0] = 0  # a string without any n-gram
-    counts = sp.csr_matrix(dense_counts)
+    counts = sp.csr_array(dense_counts)
     topics = rng.random((5, 120))
     initial = rng.random((40, 5)) + 0.1
     expected = _update_h_with_whole_topics(

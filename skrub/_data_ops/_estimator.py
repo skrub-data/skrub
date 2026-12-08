@@ -1499,7 +1499,7 @@ def cross_validate(learner, environment, *, keep_subsampling=False, cv=None, **k
     >>> X_a, y_a = make_classification(random_state=0)
     >>> X, y = skrub.X(X_a), skrub.y(y_a)
     >>> log_reg = LogisticRegression(
-    ...     **skrub.choose_float(0.01, 1.0, log=True, name="C")
+    ...     **skrub.choose_float(1e-4, 1e-1, log=True, name="tol")
     ... )
     >>> pred = X.skb.apply(log_reg, y=y)
     >>> search = pred.skb.make_randomized_search(random_state=0)

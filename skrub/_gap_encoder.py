@@ -262,10 +262,10 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
         self.H_dict_ = dict()
         # Build the n-grams counts matrix unq_V on unique elements of X
         unq_X, lookup = unique_strings(X, is_null)
-        unq_V = self.ngrams_count_.fit_transform(unq_X)
+        unq_V = sp.csr_array(self.ngrams_count_.fit_transform(unq_X))
         if self.add_words:  # Add word counts to unq_V
-            unq_V2 = self.word_count_.fit_transform(unq_X)
-            unq_V = sparse.hstack((unq_V, unq_V2), format="csr")
+            unq_V2 = sp.csr_array(self.word_count_.fit_transform(unq_X))
+            unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
 
         if not self.hashing:  # Build n-grams/word vocabulary
             self.vocabulary = self.ngrams_count_.get_feature_names_out()
@@ -619,10 +619,10 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
         X = sbd.to_numpy(X)
         # Build n-grams/word counts matrix
         unq_X, lookup = unique_strings(X, is_null)
-        unq_V = self.ngrams_count_.transform(unq_X)
+        unq_V = sp.csr_array(self.ngrams_count_.transform(unq_X))
         if self.add_words:
-            unq_V2 = self.word_count_.transform(unq_X)
-            unq_V = sparse.hstack((unq_V, unq_V2), format="csr")
+            unq_V2 = sp.csr_array(self.word_count_.transform(unq_X))
+            unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
 
         unq_H = self._initial_H(unq_X, unq_V)
         # Given the learnt topics W, optimize the activations H to fit V = HW
@@ -678,16 +678,18 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
         # Check if it is not the first batch
         if hasattr(self, "vocabulary"):  # Update unq_X, unq_V with new batch
             unq_X, lookup = unique_strings(X, is_null)
-            unq_V = self.ngrams_count_.transform(unq_X)
+            unq_V = sp.csr_array(self.ngrams_count_.transform(unq_X))
             if self.add_words:
-                unq_V2 = self.word_count_.transform(unq_X)
-                unq_V = sparse.hstack((unq_V, unq_V2), format="csr")
+                unq_V2 = sp.csr_array(self.word_count_.transform(unq_X))
+                unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
 
             unseen_X = np.setdiff1d(unq_X, np.array([*self.H_dict_]))
-            unseen_V = self.ngrams_count_.transform(unseen_X)
+            unseen_V = sp.csr_array(self.ngrams_count_.transform(unseen_X))
             if self.add_words:
-                unseen_V2 = self.word_count_.transform(unseen_X)
-                unseen_V = sparse.hstack((unseen_V, unseen_V2), format="csr")
+                unseen_V2 = sp.csr_array(self.word_count_.transform(unseen_X))
+                unseen_V = sp.csr_array(
+                    sparse.hstack((unseen_V, unseen_V2), format="csr")
+                )
 
             if unseen_V.shape[0] != 0:
                 unseen_H = _rescale_h(
@@ -793,10 +795,10 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
     def _transform(self, X, is_null):
         unq_X, lookup = unique_strings(X, is_null)
         # Build the n-grams counts matrix V for the string data to encode
-        unq_V = self.ngrams_count_.transform(unq_X)
+        unq_V = sp.csr_array(self.ngrams_count_.transform(unq_X))
         if self.add_words:  # Add words counts
-            unq_V2 = self.word_count_.transform(unq_X)
-            unq_V = sparse.hstack((unq_V, unq_V2), format="csr")
+            unq_V2 = sp.csr_array(self.word_count_.transform(unq_X))
+            unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
         unq_H = self._initial_H(unq_X, unq_V)
         # Loop over batches
         for slc in gen_batches(n=unq_H.shape[0], batch_size=self.batch_size):
@@ -840,7 +842,7 @@ def _special_sparse_dot(H, W, X):
                 axis=1
             )
 
-        HW = sp.coo_matrix((dot_vals, (ii, jj)), shape=X.shape)
+        HW = sp.coo_array((dot_vals, (ii, jj)), shape=X.shape)
         # in sklearn, it was return WH.tocsr(), but it breaks the code in our case
         # I'm not sure why
         return HW
@@ -880,7 +882,7 @@ def _rescale_h(V, H):
     Rescale the activations `H`.
     """
     epsilon = 1e-10  # in case of a document having length=0
-    H *= np.maximum(epsilon, V.sum(axis=1).A)
+    H *= np.maximum(epsilon, np.asarray(V.sum(axis=1)).reshape(-1, 1))
     H /= H.sum(axis=1, keepdims=True)
     return H
 
@@ -910,7 +912,7 @@ def _multiplicative_update_h(
         const = (gamma_shape_prior - 1) / topic_sums
         WT1 = topic_sums.reshape(-1, 1)
     squared_epsilon = epsilon**2
-    Vt = sp.csr_matrix(Vt)
+    Vt = sp.csr_array(Vt)
     for row, ht in enumerate(Ht):
         # Read the row straight from the CSR buffers, rather than building a
         # 1-row sparse matrix per row

@@ -285,16 +285,16 @@ def test_search_xy_learner():
         .with_sklearn_interface()
     )
     pipe = Pipeline([("transformer", transformer), ("predictor", LogisticRegression())])
-    outer_grid = {"predictor__C": [0.1, 1.0]}
+    outer_grid = {"predictor__tol": [1e-4, 1e-1]}
     param_grid = transformer.get_param_grid("transformer__", outer_grid)
     assert param_grid == [
         {
-            "predictor__C": [0.1, 1.0],
+            "predictor__tol": [1e-4, 1e-1],
             "transformer__2:dim_reduction": ["0:pca"],
             "transformer__0:n_components": ["0:2", "1:3"],
         },
         {
-            "predictor__C": [0.1, 1.0],
+            "predictor__tol": [1e-4, 1e-1],
             "transformer__2:dim_reduction": ["1:selectk"],
             "transformer__1:k": ["0:4", "1:5"],
         },
