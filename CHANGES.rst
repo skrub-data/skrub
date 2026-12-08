@@ -38,6 +38,12 @@ Bugfixes
   (``backend="optuna"`` or ``make_learner(choose=trial)``). Previously the
   grid was ignored and any value in the range could be sampled.
   :pr:`2473` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- :meth:`DropSimilar.get_feature_names_out`,
+  :meth:`AggJoiner.get_feature_names_out` and
+  :meth:`AggTarget.get_feature_names_out` now accept an ``input_features``
+  parameter, so that calling ``get_feature_names_out`` on a scikit-learn
+  :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
+  :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
 
 Deprecations
 ------------
