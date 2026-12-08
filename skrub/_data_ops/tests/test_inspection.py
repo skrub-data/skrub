@@ -581,7 +581,7 @@ def test_describe_param_grid():
     >>> classifier = skrub.choose_from(
     ...     {
     ...         "logreg": LogisticRegression(
-    ...             **skrub.choose_float(1e-4, 1e-1, log=True, name="tol")
+    ...             **skrub.choose_float(0.001, 100, log=True, name="C")
     ...         ),
     ...         "rf": RandomForestClassifier(
     ...             n_estimators=skrub.choose_int(20, 400, name="N 🌴")
@@ -609,7 +609,7 @@ def test_describe_param_grid():
       scaling_kind: 'robust'
       robust_scaler__with_centering: [True, False]
       classifier: 'logreg'
-      tol: choose_float(0.0001, 0.1, log=True, name='tol')
+      C: choose_float(0.001, 100, log=True, name='C')
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: True
@@ -622,7 +622,7 @@ def test_describe_param_grid():
       scaling: True
       scaling_kind: 'standard'
       classifier: 'logreg'
-      tol: choose_float(0.0001, 0.1, log=True, name='tol')
+      C: choose_float(0.001, 100, log=True, name='C')
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: True
@@ -633,7 +633,7 @@ def test_describe_param_grid():
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: False
       classifier: 'logreg'
-      tol: choose_float(0.0001, 0.1, log=True, name='tol')
+      C: choose_float(0.001, 100, log=True, name='C')
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: False

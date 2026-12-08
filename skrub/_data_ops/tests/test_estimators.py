@@ -70,7 +70,7 @@ def _make_classifier(X, y):
         .skb.apply(StandardScaler())
         .skb.apply(
             LogisticRegression(
-                **skrub.choose_float(1e-4, 1e-1, log=True, n_steps=4, name="tol")
+                **skrub.choose_float(0.01, 1.0, log=True, n_steps=4, name="C")
             ),
             y=y,
         )
@@ -545,9 +545,9 @@ def test_randomized_search(data_op, data, n_jobs, randomized_search_backend):
     assert not hasattr(search, "results_")
     assert not hasattr(search, "detailed_results_")
     search.fit(data)
-    assert list(search.results_.columns) == ["tol", "mean_test_score"]
+    assert list(search.results_.columns) == ["C", "mean_test_score"]
     assert list(search.detailed_results_.columns) == [
-        "tol",
+        "C",
         "std_score_time",
         "mean_score_time",
         "std_fit_time",
@@ -693,16 +693,14 @@ def test_no_apply_step():
 def test_multiclass():
     X, y = make_classification(n_classes=5, n_informative=10, random_state=0)
     data_op = skrub.X(X).skb.apply(
-        LogisticRegression(
-            **skrub.choose_from([1e-4, 1e-1], name="tol"), random_state=0
-        ),
+        LogisticRegression(**skrub.choose_from([0.001, 0.1], name="C"), random_state=0),
         y=skrub.y(y),
     )
     data_op_scores = skrub.cross_validate(
         data_op.skb.make_grid_search(), data_op.skb.get_data()
     )["test_score"]
     sklearn_search = GridSearchCV(
-        LogisticRegression(random_state=0), {"tol": [1e-4, 1e-1]}
+        LogisticRegression(random_state=0), {"C": [0.001, 0.1]}
     )
     sklearn_scores = cross_validate(sklearn_search, X, y)["test_score"]
     assert_allclose(sklearn_scores, data_op_scores)
@@ -714,18 +712,18 @@ def test_multimetric():
     data_op_search = (
         skrub.X(X)
         .skb.apply(
-            LogisticRegression(**skrub.choose_from([1e-1, 1e-4], name="tol")),
+            LogisticRegression(**skrub.choose_from([0.001, 0.1], name="C")),
             y=skrub.y(y),
         )
         .skb.make_grid_search(fitted=True, scoring=scoring, refit="roc_auc")
     )
     assert list(data_op_search.results_.columns) == [
-        "tol",
+        "C",
         "mean_test_accuracy",
         "mean_test_roc_auc",
     ]
     assert list(data_op_search.detailed_results_.columns) == [
-        "tol",
+        "C",
         "std_score_time",
         "mean_score_time",
         "std_fit_time",
@@ -738,10 +736,7 @@ def test_multimetric():
 
     sklearn_results = (
         GridSearchCV(
-            LogisticRegression(),
-            {"tol": [1e-1, 1e-4]},
-            scoring=scoring,
-            refit="roc_auc",
+            LogisticRegression(), {"C": [0.001, 0.1]}, scoring=scoring, refit="roc_auc"
         )
         .fit(X, y)
         .cv_results_
@@ -770,7 +765,7 @@ def test_multimetric_randomized_search(randomized_search_backend, scoring_format
     data_op_search = (
         skrub.X(X)
         .skb.apply(
-            LogisticRegression(**skrub.choose_float(1e-4, 1e-1, log=True, name="tol")),
+            LogisticRegression(**skrub.choose_float(0.1, 10.0, log=True, name="C")),
             y=skrub.y(y),
         )
         .skb.make_randomized_search(
@@ -783,7 +778,7 @@ def test_multimetric_randomized_search(randomized_search_backend, scoring_format
         )
     )
     assert list(data_op_search.results_.columns) == [
-        "tol",
+        "C",
         "mean_test_accuracy",
         "mean_test_roc_auc",
     ]
@@ -798,7 +793,7 @@ def test_scorer_returns_dict(randomized_search_backend):
         skrub.choose_from(
             (
                 DummyClassifier(),
-                LogisticRegression(tol=skrub.choose_float(1e-4, 1e-1, log=True)),
+                LogisticRegression(C=skrub.choose_float(0.01, 10.0, log=True)),
             )
         ),
         y=skrub.y(),
@@ -824,7 +819,7 @@ def test_failing_estimator(randomized_search_backend):
     data_op = skrub.X().skb.apply(
         skrub.choose_from(
             (
-                LogisticRegression(tol=skrub.choose_float(1e-4, 1e-1, log=True)),
+                LogisticRegression(C=skrub.choose_float(0.1, 10.0, log=True)),
                 BadClassifier(),
             )
         ),
@@ -1378,7 +1373,7 @@ def test_caching(randomized_search_backend):
         X + X + X
     )  # without caching the _count_passthrough above would be computed 3 times per run
     pred = X.skb.apply(
-        LogisticRegression(**skrub.choose_float(1e-4, 1e-1, name="tol")), y=y
+        LogisticRegression(**skrub.choose_float(0.1, 1.0, name="C")), y=y
     )
     cv, search_iter, search_cv = 4, 3, 2
     search = pred.skb.make_randomized_search(
@@ -1525,7 +1520,7 @@ def test_get_params():
             {
                 "dummy": DummyClassifier(),
                 "logistic": LogisticRegression(
-                    **skrub.choose_float(1e-4, 1e-1, log=True, name="tol"),
+                    **skrub.choose_float(0.01, 1.0, log=True, name="C"),
                     **skrub.choose_bool(name="fit_intercept"),
                 ),
             },

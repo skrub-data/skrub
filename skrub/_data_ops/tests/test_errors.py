@@ -676,7 +676,7 @@ def test_make_grid_search_with_continuous_ranges():
         ValueError, match="Cannot use grid search with continuous numeric ranges"
     ):
         skrub.X().skb.apply(
-            LogisticRegression(**skrub.choose_float(1e-4, 1e-1, log=True, name="tol")),
+            LogisticRegression(**skrub.choose_float(0.01, 10.0, log=True, name="C")),
             y=skrub.y(),
         ).skb.make_grid_search()
 

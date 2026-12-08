@@ -74,9 +74,9 @@ def test_unpacking_nested():
 
 
 def test_estimator():
-    tol = skrub.var("tol")
-    e = skrub.as_data_op(LogisticRegression(tol=tol))
-    assert e.skb.eval({"tol": 0.001}).tol == 0.001
+    c = skrub.var("c")
+    e = skrub.as_data_op(LogisticRegression(C=c))
+    assert e.skb.eval({"c": 0.001}).C == 0.001
 
 
 def test_environement_with_values():
@@ -1213,22 +1213,22 @@ def test_apply_XySkrubLearner():
 def test_apply_SkrubLearner_choices_not_evaluated():
     # The data_op of a SkrubLearner passed to .skb.apply() is data, not code:
     # its choices are not part of the outer DataOp. Otherwise the 2 choices
-    # named "tol" would clash.
+    # named "C" would clash.
     X, y = make_classification(n_samples=10)
     inner_learner = (
         skrub.var("X")
         .skb.apply(
-            LogisticRegression(tol=skrub.choose_float(1e-4, 1e-1, name="tol")),
+            LogisticRegression(C=skrub.choose_float(0.1, 1.0, name="C")),
             y=skrub.var("y"),
         )
         .skb.make_learner()
     )
     outer_learner = (
         skrub.as_data_op({"X": skrub.var("X", X), "y": skrub.var("y", y)})
-        .skb.apply(skrub.choose_from({"inner": inner_learner}, name="tol"))
+        .skb.apply(skrub.choose_from({"inner": inner_learner}, name="C"))
         .skb.make_learner(fitted=True)
     )
-    assert list(outer_learner.get_named_params()) == ["tol"]
+    assert list(outer_learner.get_named_params()) == ["C"]
     assert outer_learner.predict({"X": X, "y": None}).shape == y.shape
 
 
