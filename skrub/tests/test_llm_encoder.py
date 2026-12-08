@@ -366,6 +366,7 @@ def test_categorical_features(df_module, encoder):
 
 
 def test_cache_size(df_module):
+    pytest.importorskip("sentence_transformers")
     df = df_module.make_dataframe(
         {
             "id": [1, 2, 3, 4, 5],
