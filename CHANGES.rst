@@ -49,6 +49,12 @@ Bugfixes
   ``enc.all_outputs_ = enc.get_feature_names_out()``. Calling ``score`` no
   longer changes the feature names.
   :pr:`2433` by :user:`Pierre Houssin <TTRh>`.
+- :meth:`DropSimilar.get_feature_names_out`,
+  :meth:`AggJoiner.get_feature_names_out` and
+  :meth:`AggTarget.get_feature_names_out` now accept an ``input_features``
+  parameter, so that calling ``get_feature_names_out`` on a scikit-learn
+  :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
+  :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
 
 Deprecations
 ------------

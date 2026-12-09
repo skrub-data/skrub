@@ -4,6 +4,8 @@ import sys
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer
 
 from skrub import _dataframe as sbd
 from skrub._drop_similar import DropSimilar, _filter_associations
@@ -150,3 +152,15 @@ def test_non_string_column_names():
     out = ds.transform(X)
     assert out.shape == (3, 3)
     assert list(out.columns) == ["0", "1", "2"]
+
+
+def test_get_feature_names_out_in_pipeline():
+    # Pipeline passes the input feature names to get_feature_names_out
+    df = pd.DataFrame({"a": list("xyxy"), "b": list("xyxy"), "c": list("pqqp")})
+    ds = DropSimilar().fit(df)
+    assert list(ds.get_feature_names_out(["a", "b", "c"])) == ["a", "c"]
+
+    pipe = make_pipeline(
+        FunctionTransformer(feature_names_out="one-to-one"), DropSimilar()
+    ).fit(df)
+    assert list(pipe.get_feature_names_out()) == ["a", "c"]
