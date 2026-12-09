@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import numpy as np
 import scipy.sparse as sp
-from scipy import sparse
 from sklearn.base import TransformerMixin
 from sklearn.cluster import KMeans, kmeans_plusplus
 from sklearn.decomposition._nmf import _beta_divergence
@@ -262,10 +261,7 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
         self.H_dict_ = dict()
         # Build the n-grams counts matrix unq_V on unique elements of X
         unq_X, lookup = unique_strings(X, is_null)
-        unq_V = sp.csr_array(self.ngrams_count_.fit_transform(unq_X))
-        if self.add_words:  # Add word counts to unq_V
-            unq_V2 = sp.csr_array(self.word_count_.fit_transform(unq_X))
-            unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
+        unq_V = self._count_ngrams(unq_X, fit=True)
 
         if not self.hashing:  # Build n-grams/word vocabulary
             self.vocabulary = self.ngrams_count_.get_feature_names_out()
@@ -284,6 +280,28 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
             # Make update rate per iteration independent of the batch_size
             self.rho_ = self.rho ** (self.batch_size / len(X))
         return unq_X, unq_V, lookup
+
+    def _count_ngrams(self, X, fit=False):
+        """
+        Return the n-grams counts matrix `V` of `X` as a scipy sparse array.
+
+        If ``add_words`` is true, the word counts are appended to the n-grams
+        counts. ``fit`` is forwarded to the vectorizers (``fit_transform``
+        instead of ``transform``).
+        """
+        if fit:
+            unq_V = sp.csr_array(self.ngrams_count_.fit_transform(X))
+        else:
+            unq_V = sp.csr_array(self.ngrams_count_.transform(X))
+        if not self.add_words:
+            return unq_V
+        if fit:
+            word_V = sp.csr_array(self.word_count_.fit_transform(X))
+        else:
+            word_V = sp.csr_array(self.word_count_.transform(X))
+        # sparse.hstack returns an spmatrix for scipy < 1.12 even when given
+        # sparse arrays, so convert the result
+        return sp.csr_array(sp.hstack((unq_V, word_V), format="csr"))
 
     def _get_H(self, X):
         """
@@ -619,10 +637,7 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
         X = sbd.to_numpy(X)
         # Build n-grams/word counts matrix
         unq_X, lookup = unique_strings(X, is_null)
-        unq_V = sp.csr_array(self.ngrams_count_.transform(unq_X))
-        if self.add_words:
-            unq_V2 = sp.csr_array(self.word_count_.transform(unq_X))
-            unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
+        unq_V = self._count_ngrams(unq_X)
 
         unq_H = self._initial_H(unq_X, unq_V)
         # Given the learnt topics W, optimize the activations H to fit V = HW
@@ -678,18 +693,10 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
         # Check if it is not the first batch
         if hasattr(self, "vocabulary"):  # Update unq_X, unq_V with new batch
             unq_X, lookup = unique_strings(X, is_null)
-            unq_V = sp.csr_array(self.ngrams_count_.transform(unq_X))
-            if self.add_words:
-                unq_V2 = sp.csr_array(self.word_count_.transform(unq_X))
-                unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
+            unq_V = self._count_ngrams(unq_X)
 
             unseen_X = np.setdiff1d(unq_X, np.array([*self.H_dict_]))
-            unseen_V = sp.csr_array(self.ngrams_count_.transform(unseen_X))
-            if self.add_words:
-                unseen_V2 = sp.csr_array(self.word_count_.transform(unseen_X))
-                unseen_V = sp.csr_array(
-                    sparse.hstack((unseen_V, unseen_V2), format="csr")
-                )
+            unseen_V = self._count_ngrams(unseen_X)
 
             if unseen_V.shape[0] != 0:
                 unseen_H = _rescale_h(
@@ -795,10 +802,7 @@ class GapEncoder(TransformerMixin, SingleColumnTransformer):
     def _transform(self, X, is_null):
         unq_X, lookup = unique_strings(X, is_null)
         # Build the n-grams counts matrix V for the string data to encode
-        unq_V = sp.csr_array(self.ngrams_count_.transform(unq_X))
-        if self.add_words:  # Add words counts
-            unq_V2 = sp.csr_array(self.word_count_.transform(unq_X))
-            unq_V = sp.csr_array(sparse.hstack((unq_V, unq_V2), format="csr"))
+        unq_V = self._count_ngrams(unq_X)
         unq_H = self._initial_H(unq_X, unq_V)
         # Loop over batches
         for slc in gen_batches(n=unq_H.shape[0], batch_size=self.batch_size):
@@ -882,7 +886,7 @@ def _rescale_h(V, H):
     Rescale the activations `H`.
     """
     epsilon = 1e-10  # in case of a document having length=0
-    H *= np.maximum(epsilon, np.asarray(V.sum(axis=1)).reshape(-1, 1))
+    H *= np.maximum(epsilon, V.sum(axis=1).reshape(-1, 1))
     H /= H.sum(axis=1, keepdims=True)
     return H
 
