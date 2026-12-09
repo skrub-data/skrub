@@ -354,10 +354,8 @@ class LLMEncoder(SingleColumnTransformer):
         return X_out
 
     def _vectorize_with_cache(self, column):
-        print(f"vectorizing {column} of type {type(column)}...")
         total_values = sbd.make_dataframe_like(column, {"values": column})
         unique_values = sbd.make_dataframe_like(column, {"values": sbd.unique(column)})
-        print("okay for total/unique values")
         outputs_path = os.path.join(
             self.cache_folder,
             self.model_name.replace("/", "-") + "_cached_outputs.pkl",
@@ -365,9 +363,8 @@ class LLMEncoder(SingleColumnTransformer):
         temp_path = os.path.join(self.cache_folder, "temp_cache.pkl")
 
         if os.path.exists(outputs_path):
-            print(f"getting cache for {column}")
             with open(outputs_path, "rb") as f:
-                cached_values = sbd.make_dataframe_like(column, pickle.load(f))
+                cached_values = pickle.load(f)
 
             if sbd.is_polars(column):
                 to_compute = unique_values.join(cached_values, on="values", how="anti")
@@ -378,8 +375,6 @@ class LLMEncoder(SingleColumnTransformer):
         else:
             cached_values = None
             to_compute = unique_values
-
-        print(f"Computing {to_compute.shape[0]}")
 
         if not sbd.is_empty_frame(to_compute):
             emb = self._vectorize(to_compute["values"])

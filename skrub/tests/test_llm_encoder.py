@@ -402,9 +402,9 @@ def test_cache_size(df_module):
         cached_values = pickle.load(f)
 
     expected_cache = df_module.make_dataframe(
-        {"values": ["one", "two", "three", "four", "yes", "no", "perhaps"]}
+        {"values": ["four", "no", "one", "perhaps", "three", "two", "yes"]}
     )
 
     df_module.assert_column_equal(
-        cached_values["values"].sort(), expected_cache["values"].sort()
+        sbd.sort(cached_values, by="values")["values"], expected_cache["values"]
     )
