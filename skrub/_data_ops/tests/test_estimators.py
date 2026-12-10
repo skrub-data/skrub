@@ -71,9 +71,10 @@ def _make_classifier(X, y):
         .skb.apply(StandardScaler())
         .skb.apply(
             HistGradientBoostingClassifier(
+                max_iter=20,
                 learning_rate=skrub.choose_float(
                     0.01, 0.9, log=True, n_steps=4, name="learning_rate"
-                )
+                ),
             ),
             y=y,
         )
