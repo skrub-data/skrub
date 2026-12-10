@@ -184,8 +184,8 @@ def deduplicate(
 
     Returns
     -------
-    list of str
-       The deduplicated data.
+    pandas.Series
+        The deduplicated values, indexed by the original values.
 
     See Also
     --------
