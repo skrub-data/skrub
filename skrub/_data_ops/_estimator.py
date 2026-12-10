@@ -1503,14 +1503,14 @@ def cross_validate(learner, environment, *, keep_subsampling=False, cv=None, **k
     ... )
     >>> pred = X.skb.apply(ridge, y=y)
     >>> search = pred.skb.make_randomized_search(random_state=0)
-    >>> skrub.cross_validate(search, pred.skb.get_data())['test_score']  # doctest: +SKIP
+    >>> skrub.cross_validate(search, pred.skb.get_data())['test_score'] # doctest: +SKIP
     0    0.75
     1    0.90
     2    0.80
     3    0.60
     4    0.80
     Name: test_score, dtype: float64
-    """  # noqa: E501
+    """
     if not hasattr(learner, "__skrub_to_Xy_pipeline__"):
         raise ValueError(
             "`cross_validate` function requires either a Learner object or "
