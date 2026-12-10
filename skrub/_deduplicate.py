@@ -48,7 +48,7 @@ def _compute_ngram_distance(
         )
     )
 
-    distance_mat = pdist(encoded.todense(), metric="euclidean")
+    distance_mat = pdist(encoded.toarray(), metric="euclidean")
     return distance_mat
 
 

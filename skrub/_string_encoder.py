@@ -1,5 +1,6 @@
 import warnings
 
+from scipy.sparse import csr_array
 from sklearn.base import TransformerMixin
 from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import (
@@ -200,7 +201,7 @@ class StringEncoder(TransformerMixin, SingleColumnTransformer):
                 f" 'hashing', got {self.vectorizer!r}"
             )
 
-        X_out = self.vectorizer_.fit_transform(X_filled).astype("float32")
+        X_out = csr_array(self.vectorizer_.fit_transform(X_filled), dtype="float32")
         del X_filled  # optimizes memory: we no longer need X
 
         if (min_shape := min(X_out.shape)) > self.n_components:
@@ -260,7 +261,7 @@ class StringEncoder(TransformerMixin, SingleColumnTransformer):
 
         X_filled = self.to_str.transform(X)
         X_filled = sbd.fill_nulls(X_filled, "")
-        X_out = self.vectorizer_.transform(X_filled).astype("float32")
+        X_out = csr_array(self.vectorizer_.transform(X_filled), dtype="float32")
         del X_filled  # optimizes memory: we no longer need X
         if hasattr(self, "tsvd_"):
             result = self.tsvd_.transform(X_out)
