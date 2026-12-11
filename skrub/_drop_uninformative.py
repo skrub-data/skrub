@@ -12,7 +12,8 @@ class DropUninformative(SingleColumnTransformer):
     """Drop column if it is found to be uninformative according to various criteria.
 
     Columns are considered "uninformative" if the fraction of missing values is larger
-    than a threshold, or if they contain one unique value.
+    than a threshold, if they contain one unique value, or if they are numeric and
+    their variance is lower than or equal to a threshold.
 
     Parameters
     ----------
