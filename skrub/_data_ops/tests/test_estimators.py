@@ -1521,7 +1521,7 @@ def test_get_params():
                 "dummy": DummyClassifier(),
                 "logistic": LogisticRegression(
                     **skrub.choose_float(0.01, 1.0, log=True, name="C"),
-                    **skrub.choose_from(["l1", "l2"], name="penalty"),
+                    **skrub.choose_bool(name="fit_intercept"),
                 ),
             },
             name="classifier",

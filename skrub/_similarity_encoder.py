@@ -59,7 +59,7 @@ def _ngram_similarity_one_sample_inplace(
 
     same_grams = np.asarray(
         (vocabulary_count_matrix[:, nonzero_idx].minimum(nonzero_vals)).sum(axis=1)
-    )
+    ).reshape(-1, 1)
 
     all_grams = (
         get_ngram_count(str_x, ngram_range) + vocabulary_ngram_counts - same_grams
@@ -105,18 +105,19 @@ def ngram_similarity_matrix(
             dtype=dtype,
         )
         vectorizer.fit(X)
-    count_cats = vectorizer.transform(cats)
-    count_X = vectorizer.transform(unq_X_)
+    count_cats = sparse.csr_array(vectorizer.transform(cats))
+    count_X = sparse.csr_array(vectorizer.transform(unq_X_))
     # We don't need the vectorizer anymore, delete it to save memory
     del vectorizer
-    sum_cats = np.asarray(count_cats.sum(axis=1))
+    sum_cats = np.asarray(count_cats.sum(axis=1)).reshape(-1, 1)
     SE_dict = {}
 
     for i, x in enumerate(count_X):
-        _, nonzero_idx, nonzero_vals = sparse.find(x)
+        x.eliminate_zeros()
+        nonzero_idx, nonzero_vals = x.indices, x.data
         same_grams = np.asarray(
             (count_cats[:, nonzero_idx].minimum(nonzero_vals)).sum(axis=1)
-        )
+        ).reshape(-1, 1)
         all_grams = x.sum() + sum_cats - same_grams
         similarity = np.divide(same_grams, all_grams)
         SE_dict[unq_X[i]] = similarity.reshape(-1)
@@ -393,8 +394,10 @@ class SimilarityEncoder(OneHotEncoder):
             self.vectorizers_.append(vectorizer)
 
             self.vocabulary_count_matrices_.append(
-                vectorizer.fit_transform(
-                    [preprocess(category) for category in categories]
+                sparse.csr_array(
+                    vectorizer.fit_transform(
+                        [preprocess(category) for category in categories]
+                    )
                 )
             )
 
@@ -516,7 +519,7 @@ class SimilarityEncoder(OneHotEncoder):
         unq_X = np.unique(X)
         unq_X_ = np.array([preprocess(x) for x in unq_X])
 
-        X_count_matrix = vectorizer.transform(unq_X_)
+        X_count_matrix = sparse.csr_array(vectorizer.transform(unq_X_))
         vocabulary_count_matrix = self.vocabulary_count_matrices_[col_idx]
         vocabulary_ngram_count = np.array(
             self.vocabulary_ngram_counts_[col_idx]

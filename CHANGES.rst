@@ -38,6 +38,23 @@ Bugfixes
   (``backend="optuna"`` or ``make_learner(choose=trial)``). Previously the
   grid was ignored and any value in the range could be sampled.
   :pr:`2473` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- :class:`GapEncoder` no longer redoes work proportional to its training set on
+  every ``transform`` call: the feature names are now computed once, during
+  ``fit``, and stored in the new ``all_outputs_`` attribute, and the activations
+  of the strings to encode are initialized without scanning or copying the
+  fitted state. Encoding one row with an encoder fitted on 200,000 strings goes
+  from minutes to milliseconds, with identical outputs. After ``partial_fit``,
+  and for encoders pickled with an earlier version, the names are computed on
+  every call until ``all_outputs_`` is set again, for instance with
+  ``enc.all_outputs_ = enc.get_feature_names_out()``. Calling ``score`` no
+  longer changes the feature names.
+  :pr:`2433` by :user:`Pierre Houssin <TTRh>`.
+- :meth:`DropSimilar.get_feature_names_out`,
+  :meth:`AggJoiner.get_feature_names_out` and
+  :meth:`AggTarget.get_feature_names_out` now accept an ``input_features``
+  parameter, so that calling ``get_feature_names_out`` on a scikit-learn
+  :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
+  :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
 - pandas columns backed by pyarrow timestamp or date types (``pd.ArrowDtype``)
   are now treated as datetimes with every pandas version >= 2.1: the
   :class:`DatetimeEncoder` and :class:`SessionEncoder` accept them, the
