@@ -139,21 +139,21 @@ def deduplicate(
 ):
     """Deduplicate categorical data by hierarchically clustering similar strings.
 
-    This works best if there are a number of underlying categories that
-    sometimes appear in the data with small variations and/or misspellings.
-
-    Missing values (``None``, ``np.nan``, ``pd.NA``) do not take part in the
-    clustering and are left unchanged in the output.
+        Strings are clustered based on their n-gram distance, and the most common
+        spelling in each cluster is assumed to be the correct one.
 
     .. warning::
-        This method can be computationally expensive for large datasets, as it
-        requires computing pairwise distances between unique values and performing
-        hierarchical clustering.
+        Deduplication is problem-dependent and may not always yield the desired
+        results. The assumption used here that the most common spelling is the
+        correct one may not hold true depending the use case and dataset, and
+        the deduplication results may not always hold true, depending on
+        the use case and on the dataset.
 
-        Additionally, this is an unsupervised method that
-        relies on the assumption that the most common spelling in each cluster is
-        the correct one.
-        Depending on the use case, this assumption may not always hold true.
+        Check the results of the deduplication before using them in downstream tasks.
+
+        Additionally, this method can be computationally expensive for large
+        datasets, as it requires computing pairwise distances between unique
+        values and performing hierarchical clustering.
 
     Parameters
     ----------
@@ -204,6 +204,9 @@ def deduplicate(
     matrix, and choosing the most frequent element in each cluster as the
     'correct' spelling. This method works best if the true number of
     categories is significantly smaller than the number of observed spellings.
+
+    Missing values (``None``, ``np.nan``, ``pd.NA``) do not take part in the
+    clustering and are left unchanged in the output.
 
     Examples
     --------
