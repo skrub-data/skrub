@@ -11,7 +11,7 @@ from sklearn.base import BaseEstimator
 from sklearn.datasets import make_classification, make_regression
 from sklearn.decomposition import PCA
 from sklearn.dummy import DummyRegressor
-from sklearn.linear_model import LogisticRegression, Ridge, RidgeCV
+from sklearn.linear_model import LogisticRegression, Ridge, RidgeClassifier, RidgeCV
 from sklearn.model_selection import GroupKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.utils import check_random_state
@@ -74,9 +74,9 @@ def test_unpacking_nested():
 
 
 def test_estimator():
-    c = skrub.var("c")
-    e = skrub.as_data_op(LogisticRegression(C=c))
-    assert e.skb.eval({"c": 0.001}).C == 0.001
+    a = skrub.var("a")
+    e = skrub.as_data_op(RidgeClassifier(alpha=a))
+    assert e.skb.eval({"a": 0.001}).alpha == 0.001
 
 
 def test_environement_with_values():
@@ -1213,22 +1213,22 @@ def test_apply_XySkrubLearner():
 def test_apply_SkrubLearner_choices_not_evaluated():
     # The data_op of a SkrubLearner passed to .skb.apply() is data, not code:
     # its choices are not part of the outer DataOp. Otherwise the 2 choices
-    # named "C" would clash.
+    # named "alpha" would clash.
     X, y = make_classification(n_samples=10)
     inner_learner = (
         skrub.var("X")
         .skb.apply(
-            LogisticRegression(C=skrub.choose_float(0.1, 1.0, name="C")),
+            RidgeClassifier(alpha=skrub.choose_float(0.1, 1.0, name="alpha")),
             y=skrub.var("y"),
         )
         .skb.make_learner()
     )
     outer_learner = (
         skrub.as_data_op({"X": skrub.var("X", X), "y": skrub.var("y", y)})
-        .skb.apply(skrub.choose_from({"inner": inner_learner}, name="C"))
+        .skb.apply(skrub.choose_from({"inner": inner_learner}, name="alpha"))
         .skb.make_learner(fitted=True)
     )
-    assert list(outer_learner.get_named_params()) == ["C"]
+    assert list(outer_learner.get_named_params()) == ["alpha"]
     assert outer_learner.predict({"X": X, "y": None}).shape == y.shape
 
 

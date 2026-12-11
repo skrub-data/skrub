@@ -546,7 +546,7 @@ def test_draw_graph_open(monkeypatch):
 
 def test_describe_param_grid():
     """
-    >>> from sklearn.linear_model import LogisticRegression
+    >>> from sklearn.linear_model import RidgeClassifier
     >>> from sklearn.ensemble import RandomForestClassifier
     >>> from sklearn.decomposition import PCA
     >>> from sklearn.feature_selection import SelectKBest
@@ -580,8 +580,8 @@ def test_describe_param_grid():
     >>> scaled = selected.skb.apply(use_scaling.if_else(scaler, None))
     >>> classifier = skrub.choose_from(
     ...     {
-    ...         "logreg": LogisticRegression(
-    ...             **skrub.choose_float(0.001, 100, log=True, name="C")
+    ...         "ridge": RidgeClassifier(
+    ...             **skrub.choose_float(0.001, 100, log=True, name="alpha")
     ...         ),
     ...         "rf": RandomForestClassifier(
     ...             n_estimators=skrub.choose_int(20, 400, name="N 🌴")
@@ -596,10 +596,10 @@ def test_describe_param_grid():
     - scaling or not because the nested choice scaling kind is only used if
       scaling is true
     - scaling kind because the robust scaler has a nested choice with_centering
-    - the classifier because the random forest and logistic regression have
+    - the classifier because the random forest and ridge classifier have
       nested choices (their hyperparameters)
 
-    so we end up with 2 (rf or logreg) x 3 (no scaling, robust, standard) = 6
+    so we end up with 2 (rf or ridge) x 3 (no scaling, robust, standard) = 6
     subgrids.
 
     >>> print(pred.skb.describe_param_grid())
@@ -608,8 +608,8 @@ def test_describe_param_grid():
       scaling: True
       scaling_kind: 'robust'
       robust_scaler__with_centering: [True, False]
-      classifier: 'logreg'
-      C: choose_float(0.001, 100, log=True, name='C')
+      classifier: 'ridge'
+      alpha: choose_float(0.001, 100, log=True, name='alpha')
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: True
@@ -621,8 +621,8 @@ def test_describe_param_grid():
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: True
       scaling_kind: 'standard'
-      classifier: 'logreg'
-      C: choose_float(0.001, 100, log=True, name='C')
+      classifier: 'ridge'
+      alpha: choose_float(0.001, 100, log=True, name='alpha')
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: True
@@ -632,8 +632,8 @@ def test_describe_param_grid():
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: False
-      classifier: 'logreg'
-      C: choose_float(0.001, 100, log=True, name='C')
+      classifier: 'ridge'
+      alpha: choose_float(0.001, 100, log=True, name='alpha')
     - impute: [SimpleImputer(), None]
       dim_reduction: ['PCA', 'SelectKBest']
       scaling: False

@@ -175,15 +175,15 @@ class Choice(BaseChoice):
         encoder and the estimator, but they are not independent: not all
         combinations make sense.
 
-        >>> from sklearn.linear_model import LogisticRegression
+        >>> from sklearn.linear_model import RidgeClassifier
         >>> from sklearn.ensemble import HistGradientBoostingClassifier
         >>> from sklearn.feature_selection import SelectKBest
         >>> import skrub
 
-        >>> estimator_kind = skrub.choose_from(["logistic", "hgb"], name="estimator")
+        >>> estimator_kind = skrub.choose_from(["ridge", "hgb"], name="estimator")
         >>> encoder = estimator_kind.match(
         ...     {
-        ...         "logistic": skrub.StringEncoder(
+        ...         "ridge": skrub.StringEncoder(
         ...             **skrub.choose_int(5, 20, name="string__n_components")
         ...         ),
         ...         "hgb": skrub.MinHashEncoder(
@@ -194,8 +194,8 @@ class Choice(BaseChoice):
         >>> vectorizer = skrub.TableVectorizer(high_cardinality=encoder)
         >>> predictor = estimator_kind.match(
         ...     {
-        ...         "logistic": LogisticRegression(
-        ...             **skrub.choose_float(0.01, 10.0, log=True, name="C")
+        ...         "ridge": RidgeClassifier(
+        ...             **skrub.choose_float(0.01, 10.0, log=True, name="alpha")
         ...         ),
         ...         "hgb": HistGradientBoostingClassifier(
         ...             **skrub.choose_float(0.01, 0.9, log=True, name="learning_rate")
@@ -212,28 +212,28 @@ class Choice(BaseChoice):
 
         >>> print(pred.skb.describe_param_grid())
         - k: choose_int(15, 25, name='k')
-          estimator: 'logistic'
+          estimator: 'ridge'
           string__n_components: choose_int(5, 20, name='string__n_components')
-          C: choose_float(0.01, 10.0, log=True, name='C')
+          alpha: choose_float(0.01, 10.0, log=True, name='alpha')
         - k: choose_int(15, 25, name='k')
           estimator: 'hgb'
           minhash__n_components: choose_int(10, 30, name='minhash__n_components')
           learning_rate: choose_float(0.01, 0.9, log=True, name='learning_rate')
 
         In the grid above, we see that we have 2 different families of
-        configurations: one for the logistic regression and one for the
-        gradient boosting. For example we do not have entries with a value for
-        both ``C`` and ``minhash__n_components`` because the logistic
-        regression and the minhash are never used together.
+        configurations: one for the ridge classifier and one for the gradient
+        boosting. For example we do not have entries with a value for both
+        ``alpha`` and ``minhash__n_components`` because the ridge classifier
+        and the minhash are never used together.
 
         The keys in the provided mapping must correspond to the possible
         outcomes of the choice. However, some can be omitted when a default is
         provided.
 
-        >>> estimator_kind.match({'logistic': 'linear', 'hgb': 'tree'}).outcome_mapping
-        {'logistic': 'linear', 'hgb': 'tree'}
-        >>> estimator_kind.match({'logistic': 'linear'}, default='unknown').outcome_mapping
-        {'logistic': 'linear', 'hgb': 'unknown'}
+        >>> estimator_kind.match({'ridge': 'linear', 'hgb': 'tree'}).outcome_mapping
+        {'ridge': 'linear', 'hgb': 'tree'}
+        >>> estimator_kind.match({'ridge': 'linear'}, default='unknown').outcome_mapping
+        {'ridge': 'linear', 'hgb': 'unknown'}
         """  # noqa : E501
         _check_match_keys(
             outcomes=self.outcomes,
