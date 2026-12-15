@@ -442,10 +442,15 @@ def _fit_transform_column(
     except allowed:
         return col_name, [column], None
     except Exception as e:
-        e.add_note(
+        note = (
             f"Transformer {transformer.__class__.__name__}.fit_transform "
             f"failed on column {col_name!r}. See above for the full traceback."
         )
+        sparse_error = _utils.sparse_output_error(e, transformer, transformer_input)
+        if sparse_error is not None:
+            sparse_error.add_note(note)
+            raise sparse_error from e
+        e.add_note(note)
         raise
     output = _utils.check_output(transformer, transformer_input, output)
     output_cols = sbd.to_column_list(output)
