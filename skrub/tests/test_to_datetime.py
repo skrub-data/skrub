@@ -237,6 +237,22 @@ def test_polars_date_columns(pl_module, time_zone):
         )
 
 
+@pytest.mark.skipif(
+    parse_version(pd.__version__) < parse_version("2.1"),
+    reason="pandas < 2.1 lacks .dt methods for pyarrow dates",
+)
+@pytest.mark.parametrize("pa_type", ["date32", "date64"])
+def test_pandas_arrow_date_columns(pa_type):
+    # pandas does not implement .dt.tz for pyarrow-backed dates
+    pa = pytest.importorskip("pyarrow")
+    col = pd.Series([date(2020, 2, 1), None, date(2021, 3, 4)], name="d").astype(
+        pd.ArrowDtype(getattr(pa, pa_type)())
+    )
+    assert _get_time_zone(col) is None
+    encoder = ToDatetime().fit(col)
+    pd.testing.assert_series_equal(encoder.transform(col), col)
+
+
 def test_to_datetime_func(df_module, datetime_col):
     with pytest.raises(TypeError, match=".*must be .* Series or DataFrame"):
         to_datetime("2020-02-01T00:01:02")
