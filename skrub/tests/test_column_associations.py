@@ -3,6 +3,7 @@ import sys
 import warnings
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from skrub import _dataframe as sbd
@@ -28,6 +29,35 @@ def test_column_associations(df_module):
     assert sbd.to_list(sbd.col(asso, "pearson_corr")) == pytest.approx(
         [-1.0, -0.13484, 0.13484]
     )
+
+
+def test_column_associations_duplicate_column_names():
+    df = pd.DataFrame(
+        [[0, 0, 0], [1, 1, 1], [2, 0, 4], [3, 1, 9]],
+        columns=["dup", "dup", "other"],
+    )
+
+    associations = column_associations(df)
+
+    pairs = set(zip(associations["left_column_idx"], associations["right_column_idx"]))
+    assert pairs == {(0, 1), (0, 2), (1, 2)}
+    pearson_by_pair = {
+        (row.left_column_idx, row.right_column_idx): row.pearson_corr
+        for row in associations.itertuples()
+    }
+    assert pearson_by_pair == pytest.approx(
+        {(0, 1): 0.4472136, (0, 2): 0.9583148, (1, 2): 0.4285714}
+    )
+
+
+@skip_polars_installed_without_pyarrow
+def test_column_associations_without_numeric_columns(df_module):
+    df = df_module.make_dataframe({"x": ["a", "b"], "y": ["c", "d"]})
+
+    associations = column_associations(df)
+
+    assert sbd.to_list(sbd.col(associations, "left_column_idx")) == [0]
+    assert sbd.to_list(sbd.col(associations, "right_column_idx")) == [1]
 
 
 def test_column_associations_without_pearson(df_module):
