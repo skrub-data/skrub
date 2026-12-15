@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from skrub import ApplyToCols
 from skrub import _dataframe as sbd
 from skrub._drop_uninformative import DropUninformative
 
@@ -97,6 +98,12 @@ def test_error_checking(drop_null_table):
     dn = DropUninformative(drop_null_fraction="wrong")
     with pytest.raises(ValueError, match="Threshold"):
         dn.fit_transform(sbd.col(drop_null_table, "value_nan"))
+    dn = DropUninformative(variance_threshold=-1)
+    with pytest.raises(ValueError, match="non-negative"):
+        dn.fit_transform(sbd.col(drop_null_table, "value_nan"))
+    dn = DropUninformative(variance_threshold="wrong")
+    with pytest.raises(TypeError, match="must be a number"):
+        dn.fit_transform(sbd.col(drop_null_table, "value_nan"))
 
 
 @pytest.fixture
@@ -158,6 +165,57 @@ def test_drop_if_constants(df_module, drop_if_constant_table, params, column, re
         assert res == result
     else:
         df_module.assert_column_equal(res, df_module.make_column(column, result))
+
+
+@pytest.fixture
+def variance_threshold_table(df_module):
+    return df_module.make_dataframe(
+        {
+            "varying": [1.0, 2.0, 3.0],
+            "varying_with_nulls": [1.0, 2.0, np.nan],
+            "constant_float": [2.5, 2.5, 2.5],
+            "constant_str": ["const", "const", "const"],
+            "constant_with_nulls": [1.0, 1.0, np.nan],
+            "all_nulls": [np.nan, np.nan, np.nan],
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "params, expected_columns",
+    [
+        # population variance of [1, 2, 3] is about 0.67, and of [1, 2] (the
+        # non-null values of "varying_with_nulls") is 0.25
+        (dict(variance_threshold=1.0), ["constant_str"]),
+        (dict(variance_threshold=0.5), ["varying", "constant_str"]),
+        # threshold 0 drops numeric columns whose non-null values are all equal,
+        # but keeps "constant_with_nulls" if only drop_if_constant is used
+        (
+            dict(variance_threshold=0),
+            ["varying", "varying_with_nulls", "constant_str"],
+        ),
+        (
+            dict(drop_if_constant=True),
+            ["varying", "varying_with_nulls", "constant_with_nulls"],
+        ),
+        # the variance check ignores non-numeric columns, but drop_if_constant
+        # still drops them
+        (
+            dict(drop_if_constant=True, variance_threshold=0),
+            ["varying", "varying_with_nulls"],
+        ),
+        # columns with only missing values are left to drop_null_fraction
+        (
+            dict(drop_null_fraction=None, variance_threshold=0),
+            ["varying", "varying_with_nulls", "constant_str", "all_nulls"],
+        ),
+    ],
+)
+def test_variance_threshold(variance_threshold_table, params, expected_columns):
+    result = ApplyToCols(DropUninformative(**params)).fit_transform(
+        variance_threshold_table
+    )
+    assert sbd.column_names(result) == expected_columns
 
 
 @pytest.fixture

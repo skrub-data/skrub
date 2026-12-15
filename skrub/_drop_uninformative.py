@@ -12,7 +12,8 @@ class DropUninformative(SingleColumnTransformer):
     """Drop column if it is found to be uninformative according to various criteria.
 
     Columns are considered "uninformative" if the fraction of missing values is larger
-    than a threshold, or if they contain one unique value.
+    than a threshold, if they contain one unique value, or if they are numeric and
+    their variance is lower than or equal to a threshold.
 
     Parameters
     ----------
@@ -23,6 +24,17 @@ class DropUninformative(SingleColumnTransformer):
     drop_null_fraction : float or None, default=1.0
         Drop columns with a fraction of missing values larger than threshold. If None,
         keep the column even if all its values are missing.
+
+    variance_threshold : float or None, default=None
+        Drop numeric columns whose variance is lower than or equal to this
+        threshold. The variance is the population variance (``ddof=0``) computed
+        on the non-missing values only. This check is independent of
+        ``drop_if_constant`` and is applied only to numeric columns; non-numeric
+        columns are never dropped by it. If None, the variance is not checked.
+
+        The appropriate value of the threshold depends on the scale of the data,
+        so it must be chosen for each dataset. A threshold of 0 drops numeric
+        columns whose non-missing values are all equal.
 
     Attributes
     ----------
@@ -50,6 +62,12 @@ class DropUninformative(SingleColumnTransformer):
       all values must be null for the column to be dropped).
     - The column includes only one unique value (the column is constant). Missing
       values are considered a separate value.
+
+    Because the variance is computed only on the non-missing values, the two
+    checks on constant columns can behave differently when there are missing
+    values: a column such as ``[1, 1, None]`` is kept by ``drop_if_constant=True``
+    (the missing value counts as a second distinct value), but it is dropped by
+    ``variance_threshold=0``.
 
     Examples
     --------
@@ -80,9 +98,11 @@ class DropUninformative(SingleColumnTransformer):
         self,
         drop_if_constant=False,
         drop_null_fraction=1.0,
+        variance_threshold=None,
     ):
         self.drop_if_constant = drop_if_constant
         self.drop_null_fraction = drop_null_fraction
+        self.variance_threshold = variance_threshold
 
     def _check_params(self):
         if not isinstance(self.drop_if_constant, bool):
@@ -99,6 +119,19 @@ class DropUninformative(SingleColumnTransformer):
                     f"Threshold {self.drop_null_fraction} is invalid. Threshold"
                     " should be a number in the range [0, 1], or None."
                 )
+        if self.variance_threshold is not None:
+            if isinstance(self.variance_threshold, bool) or not isinstance(
+                self.variance_threshold, numbers.Real
+            ):
+                raise TypeError(
+                    "variance_threshold must be a number, found "
+                    f"{type(self.variance_threshold)}."
+                )
+            if not self.variance_threshold >= 0:
+                raise ValueError(
+                    "variance_threshold must be non-negative, "
+                    f"found {self.variance_threshold}."
+                )
 
     def _drop_if_too_many_nulls(self, column):
         if self.drop_null_fraction == 1.0:
@@ -109,10 +142,20 @@ class DropUninformative(SingleColumnTransformer):
         return self._null_count / len(column) > self.drop_null_fraction
 
     def _drop_if_constant(self, column):
-        if self.drop_if_constant:
-            if (sbd.n_unique(column) == 1) and (self._null_count == 0):
-                return True
-        return False
+        return (
+            self.drop_if_constant
+            and self._null_count == 0
+            and sbd.n_unique(column) == 1
+        )
+
+    def _drop_if_low_variance(self, column):
+        if self.variance_threshold is None or not sbd.is_numeric(column):
+            return False
+        values = sbd.drop_nulls(column)
+        if len(values) == 0:
+            # All values are missing: this is handled by drop_null_fraction.
+            return False
+        return values.var(ddof=0) <= self.variance_threshold
 
     def fit_transform(self, column, y=None):
         """Fit the encoder and transform a column.
@@ -142,6 +185,7 @@ class DropUninformative(SingleColumnTransformer):
             for check in [
                 self._drop_if_too_many_nulls,
                 self._drop_if_constant,
+                self._drop_if_low_variance,
             ]
         )
 
