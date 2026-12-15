@@ -72,6 +72,7 @@ from ._squashing_scaler import SquashingScaler
 from ._string_encoder import StringEncoder
 from ._table_vectorizer import Cleaner, TableVectorizer
 from ._tabular_pipeline import tabular_pipeline
+from ._timeseries_splitter import TimeSeriesSplitter
 from ._to_categorical import ToCategorical
 from ._to_datetime import ToDatetime, to_datetime
 from ._to_float import ToFloat
@@ -124,6 +125,7 @@ __all__ = [
     "unpatch_display",
     "get_config",
     "set_config",
+    "TimeSeriesSplitter",
     "GapEncoder",
     "MinHashEncoder",
     "SimilarityEncoder",
