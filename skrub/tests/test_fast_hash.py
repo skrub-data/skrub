@@ -43,3 +43,17 @@ def test_max_ngram_is_used():
         ngram_min_hash(string, ngram_range=(2, 4), seed=seed) for seed in range(50)
     ]
     assert hashes_without_max != hashes_with_max
+
+
+def test_fast_hash_non_ascii_uses_whole_string():
+    # Non-regression test: the hash must use every UTF-8 byte of the
+    # string. Truncating the encoding to len(string) bytes dropped the
+    # end of non-ASCII strings, so distinct strings sharing a prefix
+    # (e.g. "北京市" and "北海道", both hashed from "北" alone) collided.
+    pairs = [("北京市", "北海道"), ("Москва", "Мосфильм")]
+    for first, second in pairs:
+        assert ngram_min_hash(first, return_minmax=True) != ngram_min_hash(
+            second, return_minmax=True
+        )
+    # ASCII strings keep their previous encodings.
+    assert ngram_min_hash("hello", return_minmax=True) == (-1814148148, 1949530936)
