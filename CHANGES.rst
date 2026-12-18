@@ -22,6 +22,13 @@ Changes
 
 Bugfixes
 --------
+- :class:`MinHashEncoder` with ``hashing="fast"`` now hashes every UTF-8
+  byte of a string. Previously the encoding was truncated to the number of
+  characters, so the end of non-ASCII strings was ignored and distinct
+  strings sharing a prefix could get identical encodings. ASCII strings
+  keep their previous encodings; non-ASCII strings are encoded differently
+  than before.
+  :pr:`2502` by :user:`Mohamed Tamer Mohamed Ibrahim Saleh <MohamedO6>`.
 - :func:`choose_int` now samples every integer in the range uniformly during
   randomized hyperparameter search when ``low`` is negative. Previously
   ``low`` was never sampled; ``high+1`` could be sampled when ``high`` was negative and ``0`` sampled too frequently otherwise
