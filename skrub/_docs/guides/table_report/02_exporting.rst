@@ -3,6 +3,7 @@
 .. |column_associations| replace:: :func:`~skrub.column_associations`
 
 .. _user_guide_table_report_sharing:
+
 How to export and share the |TableReport|
 -----------------------------------------
 
