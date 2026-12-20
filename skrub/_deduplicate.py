@@ -145,8 +145,8 @@ def deduplicate(
     .. warning::
         Deduplication is problem-dependent and may not always yield the desired
         results. The assumption used here that the most common spelling is the
-        correct one may not hold true depending the use case and dataset, and
-        the deduplication results may not always hold true, depending on
+        correct one. However, this may not hold true depending on the use case and dataset, and
+        the deduplication results may not always yield the expected results, depending on
         the use case and on the dataset.
 
         Check the results of the deduplication before using them in downstream tasks.
