@@ -58,7 +58,6 @@ To drop constant columns and those with only single values:
 1  3  5
 2  2  6
 
-|
 Dropping columns with many missing values
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -78,6 +77,20 @@ Consider the following dataset:
 ...     'diagnosis': ['flu', 'cold', None, None, None, None, None, None],
 ...     'treatment': ['med_A', 'med_B', 'med_C', 'med_D', 'med_E', 'med_F', 'med_G', 'med_H']
 ... })
+
+Here ``blood_pressure`` is missing in 62.5% of the rows and ``diagnosis`` in 75%.
+Setting ``drop_null_fraction=0.5`` in the |Cleaner| drops both of them:
+
+>>> Cleaner(drop_null_fraction=0.5).fit_transform(df)
+   patient_id   age treatment
+0           1  25.0     med_A
+1           2  30.0     med_B
+2           3   NaN     med_C
+3           4  45.0     med_D
+4           5  50.0     med_E
+5           6   NaN     med_F
+6           7  60.0     med_G
+7           8  65.0     med_H
 
 Applying |DropUninformative| only to a subset of columns
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -101,7 +114,9 @@ more than 50% missing values, but only if they have ``string`` type:
 7           8  65.0           150.0     med_H
 
 
-You can apply the |DropUninformative| transformer to specific columns using
+Only ``diagnosis`` is dropped: it is the only string column with more than 50%
+missing values, while ``blood_pressure`` is numeric and is left untouched.
+
 For more advanced filtering operations, refer to the User Guide on
 :ref:`user_guide_selectors` and the |ApplyToCols| documentation for details
 on applying transformers to specific columns.

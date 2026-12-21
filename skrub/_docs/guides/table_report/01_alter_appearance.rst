@@ -20,6 +20,6 @@ It is also possible to specify the floating point precision by setting the appro
 
 The column threshold that is used by the |TableReport| can be modified in a given
 script by using |set_config| and changing the values of
-``table_report_plot_threshold`` and ``table_report_associations_threshold`` to
+``table_report_plots_threshold`` and ``table_report_associations_threshold`` to
 the desired threshold. Environment variables are also provided to set the threshold
 permanently. Refer to :ref:`user_guide_configuration_parameters` for more detail.
