@@ -10,8 +10,10 @@ facilitate learning on databases.
 .. include:: includes/big_toc_css.rst
 
 .. toctree::
+    :maxdepth: 1
 
     vision
     CONTRIBUTING
     tutorial_example
     RELEASE_PROCESS
+    developer_guides
