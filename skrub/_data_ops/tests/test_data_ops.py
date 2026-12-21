@@ -7,13 +7,16 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
+from scipy import sparse
 from sklearn.base import BaseEstimator
 from sklearn.datasets import make_classification, make_regression
 from sklearn.decomposition import PCA
 from sklearn.dummy import DummyRegressor
+from sklearn.feature_extraction.text import HashingVectorizer
 from sklearn.linear_model import LogisticRegression, Ridge, RidgeCV
 from sklearn.model_selection import GroupKFold, train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
 from sklearn.utils import check_random_state
 
 import skrub
@@ -676,6 +679,49 @@ def test_apply_no_wrap():
     assert isinstance(applied.transformer_, PassThrough)
     applied = X.skb.apply(t, no_wrap=True).skb.applied_estimator.skb.eval()
     assert isinstance(applied, PassThrough)
+
+
+_NO_WRAP_HINT = "pass .skb.apply(..., no_wrap=True)"
+
+
+@pytest.mark.parametrize(
+    "estimator",
+    [
+        # has `set_output`: scikit-learn raises a ValueError that skrub
+        # converts to SparseOutputError
+        OneHotEncoder(sparse_output=True),
+        # no `set_output`: the sparse output is rejected by `check_output`
+        HashingVectorizer(),
+    ],
+)
+def test_apply_sparse_output(estimator):
+    X = skrub.var("X", pd.DataFrame({"a": ["a b", "b c", "c d"]}))
+
+    # Default: the transformer is wrapped in ApplyToCols, which cannot handle
+    # sparse output; the error suggests using no_wrap=True.
+    with pytest.raises(RuntimeError, match=r"Evaluation of 'apply\(\)' failed") as e:
+        X.skb.apply(estimator).skb.eval()
+    msg = str(e.value)
+    assert "SparseOutputError" in msg
+    assert "Transformers that output sparse data cannot be used with ApplyToCols" in msg
+    assert _NO_WRAP_HINT in msg
+
+    # no_wrap=True: sparse output is allowed.
+    out = X.skb.apply(estimator, no_wrap=True).skb.eval()
+    assert sparse.issparse(out)
+
+
+def test_apply_sparse_output_no_hint_when_not_wrapped():
+    # With no_wrap=True skrub does not wrap the estimator, so the hint about
+    # no_wrap must not be added when the user's own ApplyToCols raises.
+    X = skrub.var("X", pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6]}))
+    with pytest.raises(RuntimeError, match=r"Evaluation of 'apply\(\)' failed") as e:
+        X.skb.apply(
+            skrub.ApplyToCols(OneHotEncoder(sparse_output=True)), no_wrap=True
+        ).skb.eval()
+    msg = str(e.value)
+    assert "SparseOutputError" in msg
+    assert _NO_WRAP_HINT not in msg
 
 
 class Mul(BaseEstimator):

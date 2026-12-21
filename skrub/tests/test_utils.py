@@ -10,6 +10,7 @@ from skrub import _utils
 from skrub._data_ops import _estimator
 from skrub._utils import (
     LRUDict,
+    PassThrough,
     import_optional_dependency,
     unique_strings,
 )
@@ -116,3 +117,29 @@ def test_set_module_doctests_are_collected():
     }
     prefix = f"{_estimator.__name__}.SkrubLearner."
     assert any(name.startswith(prefix) for name in names), names
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Pandas output does not support sparse data. Set sparse_output=False",
+        "Polars output does not support sparse data. Set sparse_output=False",
+        "The transformer outputs a scipy sparse matrix. Try to set the output",
+    ],
+)
+def test_sparse_output_error(message):
+    df = pd.DataFrame({"a": [1, 2]})
+    err = _utils.sparse_output_error(ValueError(message), PassThrough(), df)
+    assert isinstance(err, _utils.SparseOutputError)
+    assert isinstance(err, TypeError)
+    assert "PassThrough" in str(err)
+    assert "pandas DataFrame was expected" in str(err)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [ValueError("something else"), TypeError("output does not support sparse data")],
+)
+def test_sparse_output_error_unrelated(exc):
+    df = pd.DataFrame({"a": [1, 2]})
+    assert _utils.sparse_output_error(exc, PassThrough(), df) is None
