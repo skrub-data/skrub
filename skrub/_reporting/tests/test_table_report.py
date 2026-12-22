@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from sklearn.utils import Bunch
+from sklearn.utils.fixes import parse_version
 
 from skrub import TableReport, ToDatetime, config_context
 from skrub import _dataframe as sbd
@@ -680,3 +681,31 @@ def test_n_rows_parameter(df_module):
 def test_table_report_dict(air_quality):
     report = TableReport(air_quality)
     assert report.dict() == json.loads(report.json())
+
+
+@pytest.mark.parametrize("kind", ["timestamp", "timestamp_utc", "date32"])
+def test_pandas_arrow_datetime_column(kind):
+    # Non-regression test: the histogram of pyarrow-backed dates used to fail
+    # with pandas 3, and they were not shown as dates before pandas 3.
+    pd = pytest.importorskip("pandas")
+    pa = pytest.importorskip("pyarrow")
+    if parse_version(pd.__version__) < parse_version("2.1"):
+        pytest.skip("pandas < 2.1 lacks .dt methods for pyarrow dates")
+    # fresh objects: casting to an ArrowDtype can modify the source in place
+    values = pd.to_datetime(["2020-01-02", None, "2021-03-04", "2022-05-06"])
+    pa_type = {
+        "timestamp": pa.timestamp("us"),
+        "timestamp_utc": pa.timestamp("ns", "UTC"),
+        "date32": pa.date32(),
+    }[kind]
+    if kind == "date32":
+        values = pd.Index(values.date)
+    elif kind == "timestamp_utc":
+        values = values.tz_localize("UTC")
+    df = pd.DataFrame({"when": pd.Series(values).astype(pd.ArrowDtype(pa_type))})
+    report = TableReport(df)
+    report.html()
+    summary = report._summary["columns"][0]
+    assert summary["min"].startswith("2020-01-02")
+    assert summary["max"].startswith("2022-05-06")
+    assert "histogram_plot" in summary["plot_names"]
