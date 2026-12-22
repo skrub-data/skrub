@@ -61,6 +61,8 @@ Bugfixes
   :class:`TableVectorizer` encodes them as datetimes and the
   :class:`TableReport` shows them as dates. Before, they were rejected or
   one-hot encoded with pandas < 3, and made these objects fail with pandas 3.
+  This also fixes errors with pandas 3 in :func:`column_associations` for these
+  columns, and in the :class:`Cleaner` for pyarrow dates.
   Like other datetime columns, they are now rejected by :class:`ToStr` and the
   string encoders. Nothing changes with pandas 2.0.
   :pr:`2485` by :user:`Tushar Sharma <tushar-mahalya>`.
