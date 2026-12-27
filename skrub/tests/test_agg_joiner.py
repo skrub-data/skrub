@@ -845,3 +845,21 @@ def test_error_perform_groupby():
     # Make codecov happy
     with pytest.raises(TypeError, match="Expecting a Pandas or Polars DataFrame"):
         perform_groupby(np.array([1]), key=None, cols_to_agg=None, operations=None)
+
+
+def test_agg_joiner_mode_ties_and_all_null_groups(df_module):
+    main = df_module.make_dataframe({"key": [1, 2]})
+    aux = df_module.make_dataframe(
+        {
+            "key": [1, 1, 1, 2, 2],
+            "number": [1, 1, 2, 3, 5],
+            "empty": [1.0, 1.0, 2.0, np.nan, np.nan],
+        }
+    )
+    out = AggJoiner(aux, operations="mode", key="key").fit_transform(main)
+
+    number = sbd.to_list(sbd.col(out, "number_mode"))
+    assert number[0] == 1
+    assert number[1] in (3, 5)
+    assert sbd.is_numeric(sbd.col(out, "number_mode"))
+    assert sbd.to_list(sbd.is_null(sbd.col(out, "empty_mode"))) == [False, True]

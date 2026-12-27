@@ -9,7 +9,6 @@ table with the main table.
 from itertools import product
 
 import numpy as np
-import pandas as pd
 from sklearn.base import TransformerMixin
 from sklearn.utils.validation import check_is_fitted
 
@@ -94,12 +93,18 @@ def perform_groupby(table, key, cols_to_agg, operations):
     raise_dispatch_unregistered_type(table, kind="DataFrame")
 
 
+def _pandas_first_mode(column):
+    """Return a single mode, as the polars backend does with ``mode().first()``."""
+    modes = column.mode()
+    return modes.iloc[0] if len(modes) else np.nan
+
+
 @perform_groupby.specialize("pandas", argument_type="DataFrame")
 def _perform_groupby_pandas(table, key, cols_to_agg, operations):
     # Pandas does not allow the keyword "mode" for aggregating
     # its ``DataFrameGroupBy`` objects, this is a workaround
     pandas_aggfuncs = {
-        "mode": pd.Series.mode,
+        "mode": _pandas_first_mode,
     }
     named_agg = {}
     for col, operation in product(cols_to_agg, operations):
