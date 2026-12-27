@@ -1,5 +1,6 @@
 import numpy as np
 from scipy import sparse
+from sklearn.metrics import pairwise_distances
 from sklearn.neighbors import NearestNeighbors
 from sklearn.utils import check_random_state
 
@@ -54,7 +55,8 @@ class Matching(SkrubBaseEstimator):
         return 1.0
 
     def _rescale_distances(self, distances, reference_distances):
-        reference_distances = np.asarray(reference_distances)
+        # The reference distance can be a scalar, shared by all the rows.
+        reference_distances = np.broadcast_to(reference_distances, distances.shape)
         ref_is_zero = reference_distances == 0.0
         rescaled_distances = np.zeros_like(distances)
         rescaled_distances[~ref_is_zero] = (
@@ -114,12 +116,46 @@ class RandomPairs(Matching):
         self._check_inputs()
         n_rows = self.aux_.shape[0]
         pairs = _sample_pairs(n_rows, self.n_sampled_pairs, self.random_state_)
-        diff = self.aux_[pairs[:, 0]] - self.aux_[pairs[:, 1]]
-        if sparse.issparse(self.aux_):
-            distances = sparse.linalg.norm(diff, axis=1)
+        # Use the metric of the nearest neighbor search, so that the reference
+        # distance and the match distances are on the same scale.
+        # effective_metric_ is "euclidean" for the default "minkowski".
+        metric = self.neighbors_.effective_metric_
+        if metric in ["euclidean", "l2", "p"]:
+            # pairwise_distances is not exact for the euclidean distance: identical
+            # dense rows can be given a small non-zero distance.
+            diff = self.aux_[pairs[:, 0]] - self.aux_[pairs[:, 1]]
+            if sparse.issparse(self.aux_):
+                distances = sparse.linalg.norm(diff, axis=1)
+            else:
+                distances = np.linalg.norm(diff, axis=1)
         else:
-            distances = np.linalg.norm(diff, axis=1)
-        self.ref_dist_ = np.percentile(distances, self.percentile)
+            # These names are known to NearestNeighbors but not to
+            # pairwise_distances; each pair of names is the same distance.
+            metric = {
+                "infinity": "chebyshev",
+                "sokalmichener": "rogerstanimoto",
+            }.get(metric, metric)
+            # Computed in blocks: one call per pair is slow, a single call would
+            # build an n_pairs x n_pairs matrix.
+            distances = np.concatenate(
+                [
+                    np.diag(
+                        pairwise_distances(
+                            self.aux_[block[:, 0]],
+                            self.aux_[block[:, 1]],
+                            metric=metric,
+                        )
+                    )
+                    for block in np.array_split(pairs, 10)
+                    if len(block)
+                ]
+            )
+        # Some distances are undefined for some rows (e.g. "dice" between two
+        # all-zero rows); ignore those pairs, and do not rescale if none is left.
+        distances = distances[~np.isnan(distances)]
+        self.ref_dist_ = (
+            np.percentile(distances, self.percentile) if len(distances) else 1.0
+        )
         return self
 
     def _get_reference_distances(self, main, indices):
