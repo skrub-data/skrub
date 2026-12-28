@@ -5,6 +5,8 @@ import pandas as pd
 import pandas.testing
 import pytest
 from sklearn.exceptions import NotFittedError
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer
 
 from skrub import _dataframe as sbd
 from skrub._agg_joiner import AggJoiner, AggTarget, aggregate, perform_groupby
@@ -564,6 +566,12 @@ def test_agg_joiner_get_feature_names_out(main_table):
         "genre_count",
     ]
 
+    # Pipeline passes the input feature names to get_feature_names_out
+    pipe = make_pipeline(
+        FunctionTransformer(feature_names_out="one-to-one"), agg_joiner
+    ).fit(main_table)
+    assert list(pipe.get_feature_names_out()) == agg_joiner.get_feature_names_out()
+
 
 def test_agg_joiner_not_fitted_dataframe(df_module, main_table):
     """
@@ -801,6 +809,12 @@ def test_agg_target_get_feature_names_out(main_table, y_df):
         "genre",
         "rating_count_target",
     ]
+
+    # Pipeline passes the input feature names to get_feature_names_out
+    pipe = make_pipeline(
+        FunctionTransformer(feature_names_out="one-to-one"), agg_target
+    ).fit(main_table, y_df)
+    assert list(pipe.get_feature_names_out()) == agg_target.get_feature_names_out()
 
 
 def test_agg_target_non_dataframe_X(y_df):

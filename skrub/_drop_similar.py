@@ -89,9 +89,9 @@ class DropSimilar(TransformerMixin, SkrubBaseEstimator):
     >>> clean_df = ds.fit_transform(df)
 
     ``ds`` has now removed a column for each pair with association above 0.8.
-    These associations are stored in the ``table_associations_`` attribute:
+    These associations are stored in the ``column_associations_`` attribute:
 
-    >>> ds.table_associations_.head() # doctest: +SKIP
+    >>> ds.column_associations_.head() # doctest: +SKIP
       left_column_name right_column_name  cramer_v
     0           cities    encoded_cities  1.000000
     1              uid            cities  0.052979
@@ -121,7 +121,19 @@ class DropSimilar(TransformerMixin, SkrubBaseEstimator):
     def __init__(self, threshold=1):
         self.threshold = threshold
 
-    def get_feature_names_out(self):
+    def get_feature_names_out(self, input_features=None):
+        """Get output feature names for transformation.
+
+        Parameters
+        ----------
+        input_features : array-like of str or None, default=None
+            Ignored.
+
+        Returns
+        -------
+        list of str
+            The names of the columns that are kept.
+        """
         check_is_fitted(self)
         return self.all_outputs_
 

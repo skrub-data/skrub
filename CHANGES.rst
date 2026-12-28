@@ -14,9 +14,52 @@ New Features
 
 Changes
 -------
+- :class:`TableVectorizer` now warns when the input contains columns with a
+  ``"geometry"`` dtype, such as GeoPandas geometry columns. These columns are
+  still encoded as strings unless they are handled with
+  ``specific_transformers`` or dropped.
+  :pr:`2374` by :user:`Oscar-man-shrestha <Oscar-man-shrestha>`.
 
 Bugfixes
 --------
+- :func:`choose_int` now samples every integer in the range uniformly during
+  randomized hyperparameter search when ``low`` is negative. Previously
+  ``low`` was never sampled; ``high+1`` could be sampled when ``high`` was negative and ``0`` sampled too frequently otherwise
+  :pr:`2469` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- :meth:`DataOp.skb.subsample` with ``how="random"`` now selects the same rows
+  for numpy arrays and for pandas and polars dataframes and columns. Previously
+  each container type used a different random generator, so ``X`` and ``y``
+  subsampled separately were misaligned when, for example, ``X`` was a
+  dataframe and ``y`` a numpy array. Random subsamples of pandas and polars
+  objects now contain different rows than before.
+  :pr:`2470` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- :func:`choose_float` and :func:`choose_int` with ``n_steps`` are now sampled
+  on their grid of ``n_steps`` values when the choices are made by optuna
+  (``backend="optuna"`` or ``make_learner(choose=trial)``). Previously the
+  grid was ignored and any value in the range could be sampled.
+  :pr:`2473` by :user:`Toma Stefan Ionescu <tomaionescu>`.
+- :class:`GapEncoder` no longer redoes work proportional to its training set on
+  every ``transform`` call: the feature names are now computed once, during
+  ``fit``, and stored in the new ``all_outputs_`` attribute, and the activations
+  of the strings to encode are initialized without scanning or copying the
+  fitted state. Encoding one row with an encoder fitted on 200,000 strings goes
+  from minutes to milliseconds, with identical outputs. After ``partial_fit``,
+  and for encoders pickled with an earlier version, the names are computed on
+  every call until ``all_outputs_`` is set again, for instance with
+  ``enc.all_outputs_ = enc.get_feature_names_out()``. Calling ``score`` no
+  longer changes the feature names.
+  :pr:`2433` by :user:`Pierre Houssin <TTRh>`.
+- :meth:`DropSimilar.get_feature_names_out`,
+  :meth:`AggJoiner.get_feature_names_out` and
+  :meth:`AggTarget.get_feature_names_out` now accept an ``input_features``
+  parameter, so that calling ``get_feature_names_out`` on a scikit-learn
+  :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
+  :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
+- :class:`ToFloat` fitted with non-default options (such as ``decimal=","``)
+  now handles a column passed to ``transform`` whose dtype differs from the
+  fitted one. Previously a numeric column raised an error, and a string column
+  was converted to nulls when the transformer had been fitted on numbers.
+  :pr:`2468` by :user:`LolPanda2004 <LolPanda2004>`.
 
 Deprecations
 ------------
@@ -98,11 +141,9 @@ Changes
 
 Bugfixes
 --------
-- :class:`ToFloat` fitted with non-default options (such as ``decimal=","``)
-  now handles a column passed to ``transform`` whose dtype differs from the
-  fitted one. Previously a numeric column raised an error, and a string column
-  was converted to nulls when the transformer had been fitted on numbers.
-  :pr:`2468` by :user:`LolPanda2004 <LolPanda2004>`.
+- :class:`TableReport` no longer fails on pandas dataframes that contain a
+  ``float16`` column.
+  :pr:`2452` by :user:`Jeremy891102 <Jeremy891102>`.
 
 - :class:`SessionEncoder` now preserves the index of pandas dataframes.
   Previously the output had a new ``RangeIndex``.
@@ -163,6 +204,13 @@ Bugfixes
   dataframes. ``NaN`` is already counted as a missing value there, so the
   number of distinct values was off by one and differed from pandas.
   :pr:`2417` by :user:`Joey Tan <JoeyTan21>`.
+- :class:`ToDatetime` (and therefore :class:`TableVectorizer`, :class:`Cleaner`
+  and :func:`to_datetime`) now parses string columns of polars dataframes that
+  use the ``Z`` suffix for UTC (e.g. ``"2020-01-01T10:00:00Z"``) or offsets
+  such as ``+02``. Previously these columns were rejected, so the
+  :class:`TableVectorizer` encoded them as categories, whereas pandas parsed
+  them.
+  :pr:`2456` by :user:`Tushar Sharma <tushar-mahalya>`.
 
 Deprecations
 ------------

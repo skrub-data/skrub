@@ -950,6 +950,12 @@ def _to_datetime_polars(col, format, strict=True):
         # avoid ChronoFormatWarning due to pandas and polars writing this
         # differently.
         format = format.replace(".%f", "%.f")
+        # polars' strict "%z" rejects the "Z" suffix and "+HH" offsets that
+        # pandas accepts. chrono parses "%#z" like TimezoneOffsetColonZ, which
+        # accepts "Z", but with the minutes optional:
+        # https://docs.rs/chrono/latest/chrono/format/enum.Fixed.html#variant.TimezoneOffsetColonZ
+        # https://github.com/chronotope/chrono/blob/6adaa5240c26fecb7bd9077334a91f8f67f4f3fe/src/format/mod.rs#L281-L289
+        format = format.replace("%z", "%#z")
         return col.str.to_datetime(format=format, strict=strict)
     except (pl.exceptions.ComputeError, pl.exceptions.InvalidOperationError) as e:
         raise ValueError("Failed to convert to datetime") from e
@@ -1514,6 +1520,10 @@ def is_sorted(col, descending=False):
 
 @is_sorted.specialize("pandas", argument_type="Column")
 def _is_sorted_pandas(col, descending=False):
+    if col.dtype == np.float16:
+        # pandas builds an Index to check monotonicity, and float16 indexes are not
+        # supported. Upcasting is exact and does not change the order.
+        col = col.astype(np.float32)
     if descending:
         return col.dropna().is_monotonic_decreasing
     return col.dropna().is_monotonic_increasing
