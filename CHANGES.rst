@@ -59,7 +59,7 @@ Bugfixes
   are now treated as durations: the :class:`TableVectorizer` converts them to a
   number of seconds instead of one-hot encoding them, and
   :meth:`TableReport.json` no longer fails on them.
-  :pr:`XXXX` by :user:`Pendela Phanindra Rao <phanindra798>`.
+  :pr:`2516` by :user:`Pendela Phanindra Rao <phanindra798>`.
 
 Deprecations
 ------------
