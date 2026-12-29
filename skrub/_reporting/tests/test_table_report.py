@@ -6,8 +6,10 @@ import warnings
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 from sklearn.utils import Bunch
+from sklearn.utils.fixes import parse_version
 
 from skrub import TableReport, ToDatetime, config_context
 from skrub import _dataframe as sbd
@@ -172,6 +174,23 @@ def test_duration(df_module):
         {"a": [datetime.timedelta(days=2), datetime.timedelta(days=3)]}
     )
     assert re.search(r"2(\.0)?\s+days", TableReport(df).html())
+
+
+@pytest.mark.skipif(
+    parse_version(pd.__version__) < parse_version("2.2"),
+    reason="pandas < 2.2 lacks the .dt accessor for pyarrow durations",
+)
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+def test_pandas_arrow_duration(unit):
+    """The report handles durations backed by pyarrow like the numpy ones (#2506)."""
+    pa = pytest.importorskip("pyarrow")
+    durations = pd.Series(pd.to_timedelta([1, 2, 3, None], unit="s"), name="d")
+    arrow = durations.astype(pd.ArrowDtype(pa.duration(unit)))
+    [expected] = json.loads(TableReport(durations.to_frame()).json())["columns"]
+    [column] = json.loads(TableReport(arrow.to_frame()).json())["columns"]
+    assert column["is_duration"] and column["duration_unit"] == "second"
+    assert column["mean"] == expected["mean"] == 2.0
+    assert column["quantiles"] == expected["quantiles"]
 
 
 @pytest.mark.parametrize(

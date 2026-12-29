@@ -1246,6 +1246,25 @@ def test_duration_to_float(df_module):
     df_module.assert_column_equal(transformed["duration"], df["duration"])
 
 
+@pytest.mark.skipif(
+    parse_version(pd.__version__) < parse_version("2.2"),
+    reason="pandas < 2.2 lacks the .dt accessor for pyarrow durations",
+)
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+def test_pandas_arrow_duration_to_float(unit):
+    """Durations backed by pyarrow are encoded like the numpy ones (#2506)."""
+    pa = pytest.importorskip("pyarrow")
+    durations = pd.to_timedelta([1, 2, 3, None], unit="s")
+    dtype = pd.ArrowDtype(pa.duration(unit))
+    transformed = TableVectorizer().fit_transform(
+        pd.DataFrame({"duration": pd.Series(durations).astype(dtype)})
+    )
+    assert list(transformed.columns) == ["duration"]
+    assert_array_almost_equal(
+        transformed["duration"].astype("float64"), [1.0, 2.0, 3.0, np.nan]
+    )
+
+
 def make_test_df(df_module):
     # The following lines help create a dummy dataset, containing columns
     # of various types (numeric, datetime etc.) and a series of identical
