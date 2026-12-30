@@ -34,6 +34,17 @@ Featurizing dataframes
    guides/column_operations/advanced_columnwise_operations.rst
    guides/featurizing/01_describe_transformations.rst
 
+Selecting columns
+-----------------
+
+.. toctree::
+   :maxdepth: 1
+
+   guides/selectors/01_list_selected_columns.rst
+   guides/selectors/02_apply_to_selected_columns.rst
+   guides/selectors/03_custom_selection_rule.rst
+   guides/selectors/04_select_by_null_proportion.rst
+
 Utilities
 ---------
 
