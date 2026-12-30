@@ -50,7 +50,7 @@ from .. import _dataframe as sbd
 from .. import selectors as s
 from .._apply_to_cols import ApplyToCols
 from .._check_input import cast_column_names_to_strings
-from .._utils import PassThrough, set_module, short_repr
+from .._utils import PassThrough, SparseOutputError, set_module, short_repr
 from . import _caching, _utils
 from ._choosing import get_chosen_or_default
 from ._utils import (
@@ -470,7 +470,9 @@ def checked_data_op_constructor(f=None, /, *, allow_skipping=True, eval_preview=
             except UninitializedVariable:
                 pass
             except Exception as e:
-                msg = "\n".join(_utils.format_exception_only(e)).rstrip("\n")
+                msg = "\n".join(
+                    [line.rstrip("\n") for line in _utils.format_exception_only(e)]
+                )
                 raise RuntimeError(
                     f"Evaluation of {func_name!r} failed.\nYou can see the "
                     f"full traceback above. The error message was:\n{msg}"
@@ -1553,9 +1555,21 @@ class Apply(DataOpImpl):
             args = (X,)
         kwargs = yield from self._eval_kwargs(method_name)
         if "fit" in method_name:
-            self.estimator_, result, self.estimator_id_ = _MEMORY.call_fitting_method(
-                self.estimator_, method_name, args, kwargs, no_cache=no_cache
-            )
+            try:
+                self.estimator_, result, self.estimator_id_ = (
+                    _MEMORY.call_fitting_method(
+                        self.estimator_, method_name, args, kwargs, no_cache=no_cache
+                    )
+                )
+            except SparseOutputError as e:
+                if self.estimator_was_wrapped_:
+                    e.add_note(
+                        "\nTo avoid this error and allow .skb.apply() to output a "
+                        "sparse array,\npass .skb.apply(..., no_wrap=True).\n"
+                        "This prevents wrapping your transformer in ApplyToCols, which "
+                        "happens by default and is incompatible with sparse outputs."
+                    )
+                raise
             return result
         return _MEMORY.call_non_fitting_method(
             self.estimator_,
