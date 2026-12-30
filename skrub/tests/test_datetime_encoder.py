@@ -2,7 +2,9 @@ from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
+from sklearn.utils.fixes import parse_version
 
 from skrub import ApplyToCols, DatetimeEncoder
 from skrub import _dataframe as sbd
@@ -15,6 +17,11 @@ from skrub._datetime_encoder import (
     _SplineEncoder,
 )
 from skrub._to_float import ToFloat
+
+needs_pandas_2_1 = pytest.mark.skipif(
+    parse_version(pd.__version__) < parse_version("2.1"),
+    reason="pandas < 2.1 lacks .dt methods for pyarrow timestamps and dates",
+)
 
 
 def date(df_module):
@@ -409,6 +416,56 @@ def test_polars_date_dtype():
     assert enc.extracted_features_ == ["year", "month", "day", "total_seconds"]
     assert sbd.to_list(sbd.col(out, "when_year")) == [2020.0, None, 2022.0]
     assert sbd.to_list(sbd.col(out, "when_day")) == [1.0, None, 31.0]
+
+
+@needs_pandas_2_1
+@pytest.mark.parametrize("time_zone", [None, "UTC", "Europe/Paris"])
+def test_pandas_arrow_timestamp(time_zone):
+    # Non-regression test: pandas columns backed by a pyarrow timestamp were
+    # rejected before pandas 3, and failed in to_float32 with pandas 3.
+    pa = pytest.importorskip("pyarrow")
+
+    def make_values():
+        values = pd.to_datetime(["2020-01-01 10:11:12", None, "2022-12-31 23:59:59"])
+        return values if time_zone is None else values.tz_localize(time_zone)
+
+    # fresh objects: casting a numpy-backed series to an ArrowDtype can modify it
+    # in place (NaT replaced by the epoch) with some pandas 3 versions
+    expected_col = pd.Series(make_values(), name="when")
+    col = pd.Series(make_values(), name="when").astype(
+        pd.ArrowDtype(pa.timestamp("us", tz=time_zone))
+    )
+    kwargs = dict(add_total_seconds=True, periodic_encoding="circular")
+    out = DatetimeEncoder(**kwargs).fit_transform(col)
+    expected = DatetimeEncoder(**kwargs).fit_transform(expected_col)
+    assert sbd.column_names(out) == sbd.column_names(expected)
+    np.testing.assert_allclose(
+        out.to_numpy(dtype="float64", na_value=np.nan),
+        expected.to_numpy(dtype="float64", na_value=np.nan),
+    )
+
+
+@needs_pandas_2_1
+@pytest.mark.parametrize("pa_type", ["date32", "date64"])
+def test_pandas_arrow_date(pa_type):
+    # Same as above for the pyarrow date types, for which pandas also does not
+    # implement the ``.dt.tz`` accessor.
+    pa = pytest.importorskip("pyarrow")
+
+    def make_values():
+        return pd.to_datetime(["2020-01-01", None, "2022-12-31"])
+
+    expected_col = pd.Series(make_values(), name="when")
+    col = pd.Series(make_values().date, name="when").astype(
+        pd.ArrowDtype(getattr(pa, pa_type)())
+    )
+    out = DatetimeEncoder().fit_transform(col)
+    expected = DatetimeEncoder().fit_transform(expected_col)
+    assert sbd.column_names(out) == sbd.column_names(expected)
+    np.testing.assert_allclose(
+        out.to_numpy(dtype="float64", na_value=np.nan),
+        expected.to_numpy(dtype="float64", na_value=np.nan),
+    )
 
 
 def test_invalid_resolution(datetime_cols):

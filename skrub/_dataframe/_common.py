@@ -73,6 +73,8 @@ __all__ = [
     "is_object",
     "is_pandas_object",
     "is_any_date",
+    "is_arrow_date",
+    "arrow_datetime_to_numpy",
     "to_datetime",
     "is_duration",
     "is_categorical",
@@ -794,6 +796,62 @@ def _is_float_polars(col):
     return col.dtype.is_float()
 
 
+def _is_arrow_datetime(col):
+    # pandas columns backed by a pyarrow date or timestamp type. pandas >= 3
+    # reports them as datetimes but older versions do not, so we check the
+    # dtype directly. Before pandas 2.1 their .dt accessor lacks methods that
+    # skrub needs, such as normalize().
+    return (
+        pandas_version >= parse_version("2.1")
+        and isinstance(col.dtype, pd.ArrowDtype)
+        and col.dtype.kind == "M"
+    )
+
+
+@dispatch
+def is_arrow_date(col):
+    raise_dispatch_unregistered_type(col, kind="Series")
+
+
+@is_arrow_date.specialize("pandas", argument_type="Column")
+def _is_arrow_date_pandas(col):
+    # pandas does not implement .dt.tz for the pyarrow date32 / date64 types
+    if not _is_arrow_datetime(col):
+        return False
+    import pyarrow as pa
+
+    return pa.types.is_date(col.dtype.pyarrow_dtype)
+
+
+@is_arrow_date.specialize("polars", argument_type="Column")
+def _is_arrow_date_polars(col):
+    return False
+
+
+@dispatch
+def arrow_datetime_to_numpy(col):
+    raise_dispatch_unregistered_type(col, kind="Series")
+
+
+@arrow_datetime_to_numpy.specialize("pandas", argument_type="Column")
+def _arrow_datetime_to_numpy_pandas(col):
+    # convert pyarrow-backed dates and timestamps to datetime64, for operations
+    # pandas does not support on them; other columns are returned unchanged
+    if not _is_arrow_datetime(col):
+        return col
+    if is_arrow_date(col):
+        return col.astype("datetime64[ms]")
+    pa_type = col.dtype.pyarrow_dtype
+    if pa_type.tz is None:
+        return col.astype(f"datetime64[{pa_type.unit}]")
+    return col.astype(pd.DatetimeTZDtype(pa_type.unit, pa_type.tz))
+
+
+@arrow_datetime_to_numpy.specialize("polars", argument_type="Column")
+def _arrow_datetime_to_numpy_polars(col):
+    return col
+
+
 @dispatch
 def to_float32(col, strict=True):
     raise_dispatch_unregistered_type(col, kind="Series")
@@ -801,6 +859,14 @@ def to_float32(col, strict=True):
 
 @to_float32.specialize("pandas", argument_type="Column")
 def _to_float32_pandas(col, strict=True):
+    if _is_arrow_datetime(col):
+        # pd.to_numeric rejects pyarrow-backed dates and timestamps. Casting
+        # them straight to float fails for dates and turns nulls into the
+        # smallest int64 with pandas 2.1, so we go through int64 (and through a
+        # timestamp for dates).
+        if is_arrow_date(col):
+            col = col.astype("timestamp[ms][pyarrow]")
+        return col.astype("int64[pyarrow]").astype(np.float32)
     if not pd.api.types.is_numeric_dtype(col):
         col = pd.to_numeric(col, errors="raise" if strict else "coerce")
     if col.dtype == np.float32:
@@ -920,7 +986,7 @@ def is_any_date(col):
 
 @is_any_date.specialize("pandas", argument_type="Column")
 def _is_any_date_pandas(col):
-    return pandas.api.types.is_datetime64_any_dtype(col)
+    return pandas.api.types.is_datetime64_any_dtype(col) or _is_arrow_datetime(col)
 
 
 @is_any_date.specialize("polars", argument_type="Column")

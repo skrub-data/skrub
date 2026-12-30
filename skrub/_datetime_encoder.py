@@ -489,6 +489,7 @@ class DatetimeEncoder(SingleColumnTransformer):
             raise RejectColumn(
                 f"Column {sbd.name(column)!r} does not have Date or Datetime dtype."
             )
+        column = sbd.arrow_datetime_to_numpy(column)
         if self.resolution is None:
             self.extracted_features_ = []
         else:
@@ -567,6 +568,11 @@ class DatetimeEncoder(SingleColumnTransformer):
             The extracted features.
         """
         check_is_fitted(self, "all_outputs_")
+        # Extract the features from datetime64 values: pyarrow needs a time zone
+        # database for the .dt accessors on time-zone-aware timestamps, which
+        # Windows lacks by default, and pandas does not implement .dt.tz for
+        # pyarrow dates.
+        column = sbd.arrow_datetime_to_numpy(column)
         name = sbd.name(column)
 
         # Checking again which values are null if calling only transform
