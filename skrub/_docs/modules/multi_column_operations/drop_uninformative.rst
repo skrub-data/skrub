@@ -25,6 +25,15 @@ using various heuristics. These heuristics include:
   is set to ``False`` by default. Note that missing values are treated as distinct
   values, so constant columns with missing values will not be dropped.
 
+- **Dropping numeric columns with low variance**: Numeric columns whose variance
+  is lower than or equal to the ``variance_threshold`` parameter are removed. The
+  variance is computed only on the non-missing values, so unlike
+  ``drop_if_constant``, ``variance_threshold=0`` drops a column such as
+  ``[1, 1, None]``. Non-numeric columns are not affected by this check. The
+  appropriate threshold depends on the scale of the data and must be chosen for
+  each dataset. By default, ``variance_threshold`` is ``None`` and the check is
+  disabled. This parameter is only available in |DropUninformative|.
+
 |DropUninformative| is used by both |TableVectorizer| and |Cleaner|, and both
 accept the same parameters for dropping columns.
 
