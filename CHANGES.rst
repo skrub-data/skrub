@@ -11,6 +11,8 @@ Ongoing Development
 
 New Features
 ------------
+- :class:`LLMEncoder` has cache support, by allowing to store the values it computes
+  in a custom parquet file. :pr:`1955` by :user:`Eloi Massoulié <emassoulie>`.
 
 Changes
 -------
