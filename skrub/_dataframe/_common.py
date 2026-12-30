@@ -968,7 +968,16 @@ def is_duration(col):
 
 @is_duration.specialize("pandas", argument_type="Column")
 def _is_duration_pandas(col):
-    return pd.api.types.is_timedelta64_dtype(col)
+    if pd.api.types.is_timedelta64_dtype(col):
+        return True
+    # pandas does not report columns backed by a pyarrow duration type as
+    # timedelta64, so we check the dtype directly. Before pandas 2.2 they have no
+    # .dt accessor, which skrub needs to compute the total seconds.
+    return (
+        pandas_version >= parse_version("2.2")
+        and isinstance(col.dtype, pd.ArrowDtype)
+        and col.dtype.kind == "m"
+    )
 
 
 @is_duration.specialize("polars", argument_type="Column")

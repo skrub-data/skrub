@@ -55,6 +55,11 @@ Bugfixes
   parameter, so that calling ``get_feature_names_out`` on a scikit-learn
   :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
   :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
+- With pandas >= 2.2, columns of durations backed by pyarrow (``pd.ArrowDtype``)
+  are now treated as durations: the :class:`TableVectorizer` converts them to a
+  number of seconds instead of one-hot encoding them, and
+  :meth:`TableReport.json` no longer fails on them.
+  :pr:`2516` by :user:`Pendela Phanindra Rao <phanindra798>`.
 
 Deprecations
 ------------

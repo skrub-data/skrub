@@ -618,6 +618,17 @@ def test_is_duration(df_module):
     assert not ns.is_duration(ns.col(df, "b"))
 
 
+@pytest.mark.skipif(
+    parse(pd.__version__) < parse("2.2"),
+    reason="pandas < 2.2 lacks the .dt accessor for pyarrow durations",
+)
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+def test_is_duration_pandas_arrow(unit):
+    pa = pytest.importorskip("pyarrow")
+    assert ns.is_duration(pd.Series([1, None], dtype=pd.ArrowDtype(pa.duration(unit))))
+    assert not ns.is_duration(pd.Series([1, None], dtype=pd.ArrowDtype(pa.int64())))
+
+
 def test_is_categorical(df_module):
     if df_module.name == "pandas":
         import pandas as pd
