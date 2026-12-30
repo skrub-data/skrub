@@ -1,5 +1,6 @@
 import datetime
 import warnings
+from decimal import Decimal, InvalidOperation
 
 import pandas as pd
 from pandas._libs.tslibs.parsing import (
@@ -83,6 +84,67 @@ def _convert_time_zone_polars(col, time_zone):
             return col.dt.replace_time_zone("UTC").dt.convert_time_zone(time_zone)
 
 
+@dispatch
+def _epoch_seconds_to_datetime(col, strict=True):
+    raise_dispatch_unregistered_type(col, kind="Series")
+
+
+@_epoch_seconds_to_datetime.specialize("pandas", argument_type="Column")
+def _epoch_seconds_to_datetime_pandas(col, strict=True):
+    def _is_invalid_or_out_of_bounds(value):
+        if pd.isna(value):
+            return False
+        try:
+            nanoseconds = Decimal(str(value)) * 1_000_000_000
+        except InvalidOperation:
+            return True
+        return (
+            not nanoseconds.is_finite()
+            or nanoseconds < pd.Timestamp.min.value
+            or nanoseconds > pd.Timestamp.max.value
+        )
+
+    out_of_bounds = col.map(_is_invalid_or_out_of_bounds)
+    if out_of_bounds.any():
+        if strict:
+            raise pd.errors.OutOfBoundsDatetime(
+                "Out of bounds timestamp in epoch seconds"
+            )
+        col = col.mask(out_of_bounds)
+
+    errors = "raise" if strict else "coerce"
+    try:
+        return pd.to_datetime(col, unit="s", errors=errors)
+    except (OverflowError, pd.errors.OutOfBoundsDatetime):
+        if strict:
+            raise
+
+        def _coerce_epoch_seconds(value):
+            try:
+                return pd.to_datetime(value, unit="s", errors="coerce")
+            except (OverflowError, pd.errors.OutOfBoundsDatetime):
+                return pd.NaT
+
+        return col.map(_coerce_epoch_seconds)
+
+
+@_epoch_seconds_to_datetime.specialize("polars", argument_type="Column")
+def _epoch_seconds_to_datetime_polars(col, strict=True):
+    import polars as pl
+
+    # Go through microseconds so that fractional seconds are preserved.
+    return (
+        (col.cast(pl.Float64).fill_nan(None) * 1_000_000)
+        .round(0)
+        .cast(pl.Int64, strict=strict)
+        .cast(pl.Datetime("us"), strict=strict)
+    )
+
+
+def _is_epoch_candidate(column):
+    return sbd.is_numeric(column) and not sbd.is_bool(column)
+
+
 def _cast_date_objects(column):
     """Convert a pandas object column holding ``datetime.date`` to Datetime.
 
@@ -113,7 +175,7 @@ class ToDatetime(SingleColumnTransformer):
 
     This transformer tries to convert the given column from string to datetime,
     by either testing common datetime formats or using the ``format`` specified
-    by the user. Columns that are not strings, dates or datetimes raise an exception.
+    by the user. Columns that are not strings, dates or datetimes raise an exception, unless ``epoch_seconds=True`` in which case numeric columns are accepted.
 
     Parameters
     ----------
@@ -127,6 +189,12 @@ class ToDatetime(SingleColumnTransformer):
         ``"%d/%m/%Y"``. In the odd chance that all the sampled dates land
         before the 13th day of the month and that both conventions are
         plausible, the USA convention (month first) is chosen.
+
+    epoch_seconds : bool, default=False
+        If ``True``, numeric columns are interpreted as the number of seconds
+        elapsed since the Unix epoch (1970-01-01 00:00:00 UTC) and converted
+        to time zone naive datetimes expressed in UTC. Fractional seconds are
+        supported. If ``False``, numeric columns are rejected.
 
     Attributes
     ----------
@@ -239,6 +307,15 @@ class ToDatetime(SingleColumnTransformer):
     Traceback (most recent call last):
         ...
     skrub.core.RejectColumn: Column 'year' does not contain strings.
+
+    Numeric columns holding Unix timestamps (seconds since 1970-01-01 UTC) can
+    be converted by setting ``epoch_seconds=True``:
+
+    >>> s = pd.Series([1640995200, 1641081600.5], name="ts")
+    >>> ToDatetime(epoch_seconds=True).fit_transform(s)
+    0   2022-01-01 00:00:00.000
+    1   2022-01-02 00:00:00.500
+    Name: ts, dtype: datetime64[...]
 
     String columns that do not appear to contain datetimes or for some other reason
     fail to be converted are also rejected.
@@ -392,8 +469,9 @@ class ToDatetime(SingleColumnTransformer):
     constructor.
     """  # noqa: E501
 
-    def __init__(self, format=None):
+    def __init__(self, format=None, epoch_seconds=False):
         self.format = format
+        self.epoch_seconds = epoch_seconds
 
     def fit_transform(self, column, y=None):
         """Fit the encoder and transform a column.
@@ -413,6 +491,9 @@ class ToDatetime(SingleColumnTransformer):
         """
         del y
 
+        if self.epoch_seconds and self.format is not None:
+            raise ValueError("format cannot be set when epoch_seconds=True.")
+
         self.all_outputs_ = [sbd.name(column)]
 
         column = _cast_date_objects(column)
@@ -421,6 +502,18 @@ class ToDatetime(SingleColumnTransformer):
             self.output_dtype_ = sbd.dtype(column)
             self.output_time_zone_ = _get_time_zone(column)
             return column
+        if self.epoch_seconds and _is_epoch_candidate(column):
+            try:
+                as_datetime = _epoch_seconds_to_datetime(column, strict=True)
+            except Exception as e:
+                raise RejectColumn(
+                    f"Failed to convert column {sbd.name(column)!r} from "
+                    "seconds since epoch to datetimes."
+                ) from e
+            self.format_ = None
+            self.output_dtype_ = sbd.dtype(as_datetime)
+            self.output_time_zone_ = None
+            return as_datetime
         if not (sbd.is_pandas_object(column) or sbd.is_string(column)):
             raise RejectColumn(f"Column {sbd.name(column)!r} does not contain strings.")
 
@@ -456,7 +549,12 @@ class ToDatetime(SingleColumnTransformer):
             The input transformed to Datetime.
         """
         check_is_fitted(self, "format_")
-        column = sbd.to_datetime(column, format=self.format_, strict=False)
+        if self.epoch_seconds and self.format is not None:
+            raise ValueError("format cannot be set when epoch_seconds=True.")
+        if self.epoch_seconds and _is_epoch_candidate(column):
+            column = _epoch_seconds_to_datetime(column, strict=False)
+        else:
+            column = sbd.to_datetime(column, format=self.format_, strict=False)
         column = _convert_time_zone(column, self.output_time_zone_)
         return sbd.cast(column, self.output_dtype_)
 
