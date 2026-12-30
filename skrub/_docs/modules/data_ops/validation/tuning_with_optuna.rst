@@ -39,7 +39,7 @@ We start by defining a DataOp containing choices:
 
 >>> import skrub
 >>> from sklearn.datasets import make_classification
->>> from sklearn.linear_model import LogisticRegression
+>>> from sklearn.linear_model import RidgeClassifier
 >>> from sklearn.feature_selection import SelectKBest
 >>> from sklearn.ensemble import HistGradientBoostingClassifier
 >>> from sklearn.dummy import DummyClassifier
@@ -47,19 +47,19 @@ We start by defining a DataOp containing choices:
 >>> X_a, y_a = make_classification(random_state=0)
 >>> X, y = skrub.X(X_a), skrub.y(y_a)
 >>> selector = SelectKBest(k=skrub.choose_int(4, 20, log=True, name='k'))
->>> logistic = LogisticRegression(C=skrub.choose_float(0.1, 10.0, log=True, name="C"))
+>>> ridge = RidgeClassifier(alpha=skrub.choose_float(0.1, 10.0, log=True, name="alpha"))
 >>> hgb = HistGradientBoostingClassifier(
 ...    learning_rate=skrub.choose_float(.01, .5, log=True, name="learning_rate"),
 ...    random_state=0,
 ... )
 >>> classifier = skrub.choose_from(
-... {"logistic": logistic, "hgb": hgb, "dummy": DummyClassifier()}, name="classifier"
+... {"ridge": ridge, "hgb": hgb, "dummy": DummyClassifier()}, name="classifier"
 ... )
 >>> pred = X.skb.apply(selector, y=y).skb.apply(classifier, y=y)
 >>> print(pred.skb.describe_param_grid())
 - k: choose_int(4, 20, log=True, name='k')
-  classifier: 'logistic'
-  C: choose_float(0.1, 10.0, log=True, name='C')
+  classifier: 'ridge'
+  alpha: choose_float(0.1, 10.0, log=True, name='alpha')
 - k: choose_int(4, 20, log=True, name='k')
   classifier: 'hgb'
   learning_rate: choose_float(0.01, 0.5, log=True, name='learning_rate')
@@ -75,15 +75,15 @@ Running optuna search for study skrub_randomized_search_c4af73b2-45fb-49ca-9f06-
 It is possible to access the same parameters as with the default backend:
 
 >>> search.results_  # doctest: +SKIP
-    k         C  learning_rate classifier  mean_test_score
+    k     alpha  learning_rate classifier  mean_test_score
 0   4       NaN       0.013146        hgb             0.93
 1   4       NaN       0.040454        hgb             0.92
 2  19       NaN       0.019968        hgb             0.92
-3   4  0.645966            NaN   logistic             0.92
-4   4       NaN       0.023337        hgb             0.92
-5   8       NaN       0.097994        hgb             0.90
-6   9       NaN       0.104104        hgb             0.88
-7  14  0.391899            NaN   logistic             0.81
+3   4       NaN       0.023337        hgb             0.92
+4   8       NaN       0.097994        hgb             0.90
+5   9       NaN       0.104104        hgb             0.88
+6   4  0.645966            NaN      ridge             0.86
+7  14  0.391899            NaN      ridge             0.73
 8  20       NaN            NaN      dummy             0.50
 9   9       NaN            NaN      dummy             0.50
 

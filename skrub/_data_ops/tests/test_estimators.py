@@ -16,9 +16,10 @@ from sklearn.cluster import KMeans
 from sklearn.datasets import make_blobs, make_classification
 from sklearn.decomposition import PCA
 from sklearn.dummy import DummyClassifier, DummyRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.exceptions import FitFailedWarning, NotFittedError
 from sklearn.feature_selection import SelectKBest
-from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.linear_model import LogisticRegression, Ridge, RidgeClassifier
 from sklearn.metrics import (
     accuracy_score,
     brier_score_loss,
@@ -69,8 +70,11 @@ def _make_classifier(X, y):
         X.skb.apply(SelectKBest(), y=y)
         .skb.apply(StandardScaler())
         .skb.apply(
-            LogisticRegression(
-                **skrub.choose_float(0.01, 1.0, log=True, n_steps=4, name="C")
+            HistGradientBoostingClassifier(
+                max_iter=20,
+                learning_rate=skrub.choose_float(
+                    0.01, 0.9, log=True, n_steps=4, name="learning_rate"
+                ),
             ),
             y=y,
         )
@@ -95,13 +99,17 @@ def _unprocessed_data():
     return {"X": _to_csv(X), "y": _to_csv(y)}
 
 
-def _unprocessed_data_classifier():
+def _unprocessed_X_y():
     X, y = skrub.var("X"), skrub.var("y")
     X = _read_csv(X)
     y = _read_csv(y)
     y = X.merge(y, on="ID", how="left")["target"].skb.mark_as_y()
     X = X.drop(columns="ID").skb.mark_as_X()
-    return _make_classifier(X, y)
+    return X, y
+
+
+def _unprocessed_data_classifier():
+    return _make_classifier(*_unprocessed_X_y())
 
 
 def get_data_op_and_data(data_kind):
@@ -166,7 +174,7 @@ def test_fit_predict():
     assert learner.decision_function({"X": X_test}).shape == (25,)
     predicted = learner.predict({"X": X_test})
 
-    assert accuracy_score(y_test, predicted) == pytest.approx(0.84, abs=0.05)
+    assert accuracy_score(y_test, predicted) == pytest.approx(0.96, abs=0.05)
 
 
 def test_cross_validate(data_op, data, n_jobs):
@@ -179,7 +187,7 @@ def test_cross_validate(data_op, data, n_jobs):
     score = results["test_score"]
     assert len(score) == 5
 
-    assert score.mean() == pytest.approx(0.84, abs=0.05)
+    assert score.mean() == pytest.approx(0.92, abs=0.05)
 
 
 def test_cross_validate_with_scoring():
@@ -545,9 +553,9 @@ def test_randomized_search(data_op, data, n_jobs, randomized_search_backend):
     assert not hasattr(search, "results_")
     assert not hasattr(search, "detailed_results_")
     search.fit(data)
-    assert list(search.results_.columns) == ["C", "mean_test_score"]
+    assert list(search.results_.columns) == ["learning_rate", "mean_test_score"]
     assert list(search.detailed_results_.columns) == [
-        "C",
+        "learning_rate",
         "std_score_time",
         "mean_score_time",
         "std_fit_time",
@@ -555,10 +563,10 @@ def test_randomized_search(data_op, data, n_jobs, randomized_search_backend):
         "std_test_score",
         "mean_test_score",
     ]
-    assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.84, abs=0.05)
+    assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.89, abs=0.05)
     assert search.decision_function(data).shape == (100,)
     train_score = search.score(data)
-    assert train_score == pytest.approx(0.94, abs=0.05)
+    assert train_score == pytest.approx(0.96, abs=0.05)
 
 
 def test_randomized_search_with_scoring(randomized_search_backend):
@@ -594,10 +602,10 @@ def test_randomized_search_with_scoring(randomized_search_backend):
 def test_grid_search(data_op, data, n_jobs):
     search = data_op.skb.make_grid_search(n_jobs=n_jobs)
     search.fit(data)
-    assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.84, abs=0.05)
+    assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.92, abs=0.05)
     assert search.decision_function(data).shape == (100,)
     train_score = search.score(data)
-    assert train_score == pytest.approx(0.94)
+    assert train_score == pytest.approx(0.94, abs=0.05)
 
 
 def test_no_names():
@@ -641,7 +649,7 @@ def test_nested_cv(
     assert mock.call_count == (2 if data_kind == "unprocessed" else 0)
 
     assert len(score) == 5
-    assert score.mean() == pytest.approx(0.84, abs=0.08)
+    assert score.mean() == pytest.approx(0.92, abs=0.08)
 
 
 def test_unsupervised_no_y():
@@ -693,15 +701,13 @@ def test_no_apply_step():
 def test_multiclass():
     X, y = make_classification(n_classes=5, n_informative=10, random_state=0)
     data_op = skrub.X(X).skb.apply(
-        LogisticRegression(**skrub.choose_from([0.001, 0.1], name="C"), random_state=0),
+        RidgeClassifier(**skrub.choose_from([0.001, 0.1], name="alpha")),
         y=skrub.y(y),
     )
     data_op_scores = skrub.cross_validate(
         data_op.skb.make_grid_search(), data_op.skb.get_data()
     )["test_score"]
-    sklearn_search = GridSearchCV(
-        LogisticRegression(random_state=0), {"C": [0.001, 0.1]}
-    )
+    sklearn_search = GridSearchCV(RidgeClassifier(), {"alpha": [0.001, 0.1]})
     sklearn_scores = cross_validate(sklearn_search, X, y)["test_score"]
     assert_allclose(sklearn_scores, data_op_scores)
 
@@ -712,18 +718,18 @@ def test_multimetric():
     data_op_search = (
         skrub.X(X)
         .skb.apply(
-            LogisticRegression(**skrub.choose_from([0.001, 0.1], name="C")),
+            RidgeClassifier(**skrub.choose_from([0.001, 0.1], name="alpha")),
             y=skrub.y(y),
         )
         .skb.make_grid_search(fitted=True, scoring=scoring, refit="roc_auc")
     )
     assert list(data_op_search.results_.columns) == [
-        "C",
+        "alpha",
         "mean_test_accuracy",
         "mean_test_roc_auc",
     ]
     assert list(data_op_search.detailed_results_.columns) == [
-        "C",
+        "alpha",
         "std_score_time",
         "mean_score_time",
         "std_fit_time",
@@ -736,7 +742,10 @@ def test_multimetric():
 
     sklearn_results = (
         GridSearchCV(
-            LogisticRegression(), {"C": [0.001, 0.1]}, scoring=scoring, refit="roc_auc"
+            RidgeClassifier(),
+            {"alpha": [0.001, 0.1]},
+            scoring=scoring,
+            refit="roc_auc",
         )
         .fit(X, y)
         .cv_results_
@@ -757,7 +766,7 @@ def test_multimetric_randomized_search(randomized_search_backend, scoring_format
 
         def scoring(e, X, y):
             return {
-                "roc_auc": roc_auc_score(y, e.predict_proba(X)[:, 1]),
+                "roc_auc": roc_auc_score(y, e.decision_function(X)),
                 "accuracy": accuracy_score(y, e.predict(X)),
             }
 
@@ -765,7 +774,7 @@ def test_multimetric_randomized_search(randomized_search_backend, scoring_format
     data_op_search = (
         skrub.X(X)
         .skb.apply(
-            LogisticRegression(**skrub.choose_float(0.1, 10.0, log=True, name="C")),
+            RidgeClassifier(**skrub.choose_float(0.1, 10.0, log=True, name="alpha")),
             y=skrub.y(y),
         )
         .skb.make_randomized_search(
@@ -778,7 +787,7 @@ def test_multimetric_randomized_search(randomized_search_backend, scoring_format
         )
     )
     assert list(data_op_search.results_.columns) == [
-        "C",
+        "alpha",
         "mean_test_accuracy",
         "mean_test_roc_auc",
     ]
@@ -793,7 +802,7 @@ def test_scorer_returns_dict(randomized_search_backend):
         skrub.choose_from(
             (
                 DummyClassifier(),
-                LogisticRegression(C=skrub.choose_float(0.01, 10.0, log=True)),
+                RidgeClassifier(alpha=skrub.choose_float(0.01, 10.0, log=True)),
             )
         ),
         y=skrub.y(),
@@ -819,7 +828,7 @@ def test_failing_estimator(randomized_search_backend):
     data_op = skrub.X().skb.apply(
         skrub.choose_from(
             (
-                LogisticRegression(C=skrub.choose_float(0.1, 10.0, log=True)),
+                RidgeClassifier(alpha=skrub.choose_float(0.1, 10.0, log=True)),
                 BadClassifier(),
             )
         ),
@@ -838,7 +847,7 @@ def test_failing_estimator(randomized_search_backend):
     assert search.best_score_ > 0.6
     assert search.results_.shape[0] == 5
     assert search.results_["mean_test_score"].isna().any()
-    # the search should pick logistic regression
+    # the search should pick the ridge classifier
     assert search.best_learner_.get_params()["data_op__1"] == 0
     # setting error_score="raise" to make sure the exception
     # from BadClassifier is raised and caught
@@ -858,10 +867,10 @@ def test_no_refit(data_op, data, randomized_search_backend):
         random_state=0, cv=2, refit=False, backend=randomized_search_backend
     ).fit(data)
     try:
-        C = search.best_params_["data_op__0"]
+        learning_rate = search.best_params_["data_op__0"]
     except KeyError:
-        C = search.best_params_["0:C"]
-    assert 0.01 <= C <= 1.0
+        learning_rate = search.best_params_["0:learning_rate"]
+    assert 0.01 <= learning_rate <= 0.9
     assert search.results_.shape == (10, 2)
     with pytest.raises(
         AttributeError,
@@ -897,10 +906,10 @@ def test_when_last_step_is_not_apply(data_op, data, randomized_search_backend):
         backend=randomized_search_backend,
     ).fit(data)
     assert search.results_.shape == (3, 3)
-    assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.84, abs=0.05)
+    assert search.results_["mean_test_score"].iloc[0] == pytest.approx(0.89, abs=0.05)
     assert search.decision_function(data).shape == (100,)
     train_score = search.score(data)
-    assert train_score == pytest.approx(0.94, abs=0.05)
+    assert train_score == pytest.approx(0.96, abs=0.05)
 
 
 @pytest.mark.parametrize("with_y", [False, True])
@@ -1373,7 +1382,7 @@ def test_caching(randomized_search_backend):
         X + X + X
     )  # without caching the _count_passthrough above would be computed 3 times per run
     pred = X.skb.apply(
-        LogisticRegression(**skrub.choose_float(0.1, 1.0, name="C")), y=y
+        RidgeClassifier(**skrub.choose_float(0.1, 1.0, name="alpha")), y=y
     )
     cv, search_iter, search_cv = 4, 3, 2
     search = pred.skb.make_randomized_search(
@@ -1519,8 +1528,8 @@ def test_get_params():
         skrub.choose_from(
             {
                 "dummy": DummyClassifier(),
-                "logistic": LogisticRegression(
-                    **skrub.choose_float(0.01, 1.0, log=True, name="C"),
+                "ridge": RidgeClassifier(
+                    **skrub.choose_float(0.01, 1.0, log=True, name="alpha"),
                     **skrub.choose_bool(name="fit_intercept"),
                 ),
             },

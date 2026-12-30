@@ -10,7 +10,7 @@ from sklearn.datasets import make_classification
 from sklearn.decomposition import PCA
 from sklearn.dummy import DummyClassifier
 from sklearn.feature_selection import SelectKBest
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression, RidgeClassifier
 from sklearn.preprocessing import StandardScaler
 
 import skrub
@@ -676,7 +676,7 @@ def test_make_grid_search_with_continuous_ranges():
         ValueError, match="Cannot use grid search with continuous numeric ranges"
     ):
         skrub.X().skb.apply(
-            LogisticRegression(**skrub.choose_float(0.01, 10.0, log=True, name="C")),
+            RidgeClassifier(**skrub.choose_float(0.01, 10.0, log=True, name="alpha")),
             y=skrub.y(),
         ).skb.make_grid_search()
 

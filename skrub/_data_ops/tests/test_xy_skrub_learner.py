@@ -7,7 +7,7 @@ from sklearn.datasets import make_classification
 from sklearn.decomposition import PCA
 from sklearn.dummy import DummyClassifier
 from sklearn.feature_selection import SelectKBest
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression, RidgeClassifier
 from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import Pipeline
 
@@ -284,17 +284,17 @@ def test_search_xy_learner():
         .skb.make_learner()
         .with_sklearn_interface()
     )
-    pipe = Pipeline([("transformer", transformer), ("predictor", LogisticRegression())])
-    outer_grid = {"predictor__C": [0.1, 1.0]}
+    pipe = Pipeline([("transformer", transformer), ("predictor", RidgeClassifier())])
+    outer_grid = {"predictor__alpha": [0.1, 1.0]}
     param_grid = transformer.get_param_grid("transformer__", outer_grid)
     assert param_grid == [
         {
-            "predictor__C": [0.1, 1.0],
+            "predictor__alpha": [0.1, 1.0],
             "transformer__2:dim_reduction": ["0:pca"],
             "transformer__0:n_components": ["0:2", "1:3"],
         },
         {
-            "predictor__C": [0.1, 1.0],
+            "predictor__alpha": [0.1, 1.0],
             "transformer__2:dim_reduction": ["1:selectk"],
             "transformer__1:k": ["0:4", "1:5"],
         },

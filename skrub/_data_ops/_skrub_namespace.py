@@ -1716,7 +1716,7 @@ class SkrubNamespace:
 
         Examples
         --------
-        >>> from sklearn.linear_model import LogisticRegression
+        >>> from sklearn.linear_model import RidgeClassifier
         >>> from sklearn.ensemble import RandomForestClassifier
         >>> from sklearn.decomposition import PCA
         >>> from sklearn.feature_selection import SelectKBest
@@ -1742,8 +1742,8 @@ class SkrubNamespace:
         >>> selected = X.skb.apply(dim_reduction)
         >>> classifier = skrub.choose_from(
         ...     {
-        ...         "logreg": LogisticRegression(
-        ...             C=skrub.choose_float(0.001, 100, log=True, name="C")
+        ...         "ridge": RidgeClassifier(
+        ...             alpha=skrub.choose_float(0.001, 100, log=True, name="alpha")
         ...         ),
         ...         "rf": RandomForestClassifier(
         ...             n_estimators=skrub.choose_int(20, 400, name="N 🌴")
@@ -1755,16 +1755,16 @@ class SkrubNamespace:
         >>> print(pred.skb.describe_param_grid())
         - dim_reduction: 'PCA'
           n_components: choose_int(5, 100, log=True, name='n_components')
-          classifier: 'logreg'
-          C: choose_float(0.001, 100, log=True, name='C')
+          classifier: 'ridge'
+          alpha: choose_float(0.001, 100, log=True, name='alpha')
         - dim_reduction: 'PCA'
           n_components: choose_int(5, 100, log=True, name='n_components')
           classifier: 'rf'
           N 🌴: choose_int(20, 400, name='N 🌴')
         - dim_reduction: 'SelectKBest'
           k: choose_int(5, 100, log=True, name='k')
-          classifier: 'logreg'
-          C: choose_float(0.001, 100, log=True, name='C')
+          classifier: 'ridge'
+          alpha: choose_float(0.001, 100, log=True, name='alpha')
         - dim_reduction: 'SelectKBest'
           k: choose_int(5, 100, log=True, name='k')
           classifier: 'rf'
@@ -1774,7 +1774,7 @@ class SkrubNamespace:
         (marked by ``-``) in the list above, then a value for each of the
         hyperparameters listed (used) in that entry. For example note that the
         configurations that use the random forest do not list the
-        hyperparameter ``C`` which is used only by the logistic regression.
+        hyperparameter ``alpha`` which is used only by the ridge classifier.
         """
 
         return describe_param_grid(self._data_op)
@@ -1790,25 +1790,25 @@ class SkrubNamespace:
         --------
         >>> import skrub
         >>> from sklearn.datasets import make_classification
-        >>> from sklearn.linear_model import LogisticRegression
+        >>> from sklearn.linear_model import RidgeClassifier
         >>> from sklearn.feature_selection import SelectKBest
         >>> from sklearn.ensemble import RandomForestClassifier
 
         >>> X, y = skrub.X(), skrub.y()
         >>> selector = SelectKBest(k=skrub.choose_int(4, 20, log=True, name='k'))
-        >>> logistic = LogisticRegression(
-        ...     C=skrub.choose_float(0.1, 10.0, log=True, name="C"),
+        >>> ridge = RidgeClassifier(
+        ...     alpha=skrub.choose_float(0.1, 10.0, log=True, name="alpha"),
         ... )
         >>> rf = RandomForestClassifier(
         ...     n_estimators=skrub.choose_int(3, 30, log=True, name="N 🌴"),
         ...     random_state=0,
         ... )
         >>> classifier = skrub.choose_from(
-        ...     {"logistic": logistic, "rf": rf}, name="classifier"
+        ...     {"ridge": ridge, "rf": rf}, name="classifier"
         ... )
         >>> pred = X.skb.apply(selector, y=y).skb.apply(classifier, y=y)
         >>> print(pred.skb.describe_defaults())
-        {'k': 9, 'C': 1.0..., 'classifier': 'logistic'}
+        {'k': 9, 'alpha': 1.0..., 'classifier': 'ridge'}
         """
         from ._evaluation import choice_graph, eval_choices
         from ._inspection import describe_params
@@ -2460,56 +2460,58 @@ class SkrubNamespace:
         --------
         >>> import skrub
         >>> from sklearn.datasets import make_classification
-        >>> from sklearn.linear_model import LogisticRegression
+        >>> from sklearn.linear_model import RidgeClassifier
         >>> from sklearn.ensemble import RandomForestClassifier
         >>> from sklearn.dummy import DummyClassifier
 
         >>> X_a, y_a = make_classification(random_state=0)
         >>> X, y = skrub.X(X_a), skrub.y(y_a)
-        >>> logistic = LogisticRegression(C=skrub.choose_from([0.1, 10.0], name="C"))
+        >>> ridge = RidgeClassifier(
+        ...     alpha=skrub.choose_from([0.1, 10.0], name="alpha")
+        ... )
         >>> rf = RandomForestClassifier(
         ...     n_estimators=skrub.choose_from([3, 30], name="N 🌴"),
         ...     random_state=0,
         ... )
         >>> classifier = skrub.choose_from(
-        ...     {"logistic": logistic, "rf": rf, "dummy": DummyClassifier()}, name="classifier"
+        ...     {"ridge": ridge, "rf": rf, "dummy": DummyClassifier()}, name="classifier"
         ... )
         >>> pred = X.skb.apply(classifier, y=y)
         >>> print(pred.skb.describe_param_grid())
-        - classifier: 'logistic'
-          C: [0.1, 10.0]
+        - classifier: 'ridge'
+          alpha: [0.1, 10.0]
         - classifier: 'rf'
           N 🌴: [3, 30]
         - classifier: 'dummy'
 
         >>> search = pred.skb.make_grid_search(fitted=True)
         >>> search.results_
-              C   N 🌴 classifier mean_test_score
-        0   NaN  30.0         rf             0.89
-        1   0.1   NaN   logistic             0.84
-        2  10.0   NaN   logistic             0.80
-        3   NaN   3.0         rf             0.65
-        4   NaN   NaN      dummy             0.50
+           alpha   N 🌴 classifier  mean_test_score
+        0    NaN  30.0         rf             0.89
+        1    0.1   NaN      ridge             0.77
+        2   10.0   NaN      ridge             0.77
+        3    NaN   3.0         rf             0.65
+        4    NaN   NaN      dummy             0.50
 
         If the DataOp contains some numeric ranges (``choose_float``,
         ``choose_int``), either discretize them by providing the ``n_steps``
         argument or use ``make_randomized_search`` instead of
         ``make_grid_search``.
 
-        >>> logistic = LogisticRegression(
-        ...     C=skrub.choose_float(0.1, 10.0, log=True, n_steps=5, name="C")
+        >>> ridge = RidgeClassifier(
+        ...     alpha=skrub.choose_float(0.1, 10.0, log=True, n_steps=5, name="alpha")
         ... )
-        >>> pred = X.skb.apply(logistic, y=y)
+        >>> pred = X.skb.apply(ridge, y=y)
         >>> print(pred.skb.describe_param_grid())
-        - C: choose_float(0.1, 10.0, log=True, n_steps=5, name='C')
+        - alpha: choose_float(0.1, 10.0, log=True, n_steps=5, name='alpha')
         >>> search = pred.skb.make_grid_search(fitted=True)
         >>> search.results_
-            C	mean_test_score
-        0	0.100000	0.84
-        1	0.316228	0.83
-        2	1.000000	0.81
-        3	3.162278	0.80
-        4	10.000000	0.80
+               alpha  mean_test_score
+        0   3.162278             0.78
+        1   0.100000             0.77
+        2   0.316228             0.77
+        3   1.000000             0.77
+        4  10.000000             0.77
 
         Please refer to the examples gallery for an in-depth explanation.
         """  # noqa: E501
@@ -2713,7 +2715,7 @@ class SkrubNamespace:
         --------
         >>> import skrub
         >>> from sklearn.datasets import make_classification
-        >>> from sklearn.linear_model import LogisticRegression
+        >>> from sklearn.linear_model import RidgeClassifier
         >>> from sklearn.feature_selection import SelectKBest
         >>> from sklearn.ensemble import RandomForestClassifier
         >>> from sklearn.dummy import DummyClassifier
@@ -2721,19 +2723,21 @@ class SkrubNamespace:
         >>> X_a, y_a = make_classification(random_state=0)
         >>> X, y = skrub.X(X_a), skrub.y(y_a)
         >>> selector = SelectKBest(k=skrub.choose_int(4, 20, log=True, name='k'))
-        >>> logistic = LogisticRegression(C=skrub.choose_float(0.1, 10.0, log=True, name="C"))
+        >>> ridge = RidgeClassifier(
+        ...     alpha=skrub.choose_float(0.1, 10.0, log=True, name="alpha")
+        ... )
         >>> rf = RandomForestClassifier(
         ...     n_estimators=skrub.choose_int(3, 30, log=True, name="N 🌴"),
         ...     random_state=0,
         ... )
         >>> classifier = skrub.choose_from(
-        ...     {"logistic": logistic, "rf": rf, "dummy": DummyClassifier()}, name="classifier"
+        ...     {"ridge": ridge, "rf": rf, "dummy": DummyClassifier()}, name="classifier"
         ... )
         >>> pred = X.skb.apply(selector, y=y).skb.apply(classifier, y=y)
         >>> print(pred.skb.describe_param_grid())
         - k: choose_int(4, 20, log=True, name='k')
-          classifier: 'logistic'
-          C: choose_float(0.1, 10.0, log=True, name='C')
+          classifier: 'ridge'
+          alpha: choose_float(0.1, 10.0, log=True, name='alpha')
         - k: choose_int(4, 20, log=True, name='k')
           classifier: 'rf'
           N 🌴: choose_int(3, 30, log=True, name='N 🌴')
@@ -2742,13 +2746,13 @@ class SkrubNamespace:
 
         >>> search = pred.skb.make_randomized_search(fitted=True, random_state=0)
         >>> search.results_
-            k         C  N 🌴 classifier  mean_test_score
-        0   4  4.626363  NaN   logistic             0.92
-        1  16       NaN  6.0         rf             0.90
-        2  11       NaN  7.0         rf             0.88
-        3   7  3.832217  NaN   logistic             0.87
-        4  10  4.881255  NaN   logistic             0.85
-        5  20  3.965675  NaN   logistic             0.80
+            k     alpha  N 🌴 classifier  mean_test_score
+        0  16       NaN  6.0         rf             0.90
+        1  11       NaN  7.0         rf             0.88
+        2   4  4.626363  NaN      ridge             0.86
+        3  10  4.881255  NaN      ridge             0.84
+        4   7  3.832217  NaN      ridge             0.82
+        5  20  3.965675  NaN      ridge             0.78
         6  14       NaN  3.0         rf             0.77
         7   4       NaN  NaN      dummy             0.50
         8  10       NaN  NaN      dummy             0.50

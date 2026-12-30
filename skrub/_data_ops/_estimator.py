@@ -1493,22 +1493,22 @@ def cross_validate(learner, environment, *, keep_subsampling=False, cv=None, **k
     Examples
     --------
     >>> from sklearn.datasets import make_classification
-    >>> from sklearn.linear_model import LogisticRegression
+    >>> from sklearn.linear_model import RidgeClassifier
     >>> import skrub
 
     >>> X_a, y_a = make_classification(random_state=0)
     >>> X, y = skrub.X(X_a), skrub.y(y_a)
-    >>> log_reg = LogisticRegression(
-    ...     **skrub.choose_float(0.01, 1.0, log=True, name="C")
+    >>> ridge = RidgeClassifier(
+    ...     **skrub.choose_float(0.01, 1.0, log=True, name="alpha")
     ... )
-    >>> pred = X.skb.apply(log_reg, y=y)
+    >>> pred = X.skb.apply(ridge, y=y)
     >>> search = pred.skb.make_randomized_search(random_state=0)
     >>> skrub.cross_validate(search, pred.skb.get_data())['test_score'] # doctest: +SKIP
     0    0.75
     1    0.90
-    2    0.95
-    3    0.75
-    4    0.85
+    2    0.80
+    3    0.60
+    4    0.80
     Name: test_score, dtype: float64
     """
     if not hasattr(learner, "__skrub_to_Xy_pipeline__"):

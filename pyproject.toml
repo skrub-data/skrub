@@ -400,9 +400,6 @@ filterwarnings = [
   # Ignore scipy 2.0 sparse matrix deprecation warnings raised inside scikit-learn
   # until scikit-learn switches from spmatrix to sparray by default
   "ignore:.*_matrix is being replaced by .*_array.*:DeprecationWarning",
-  # Ignore scikit-learn >= 1.10 deprecation of LogisticRegression's C parameter
-  # in favor of alpha, used in tests and docstrings
-  "ignore:'C' was deprecated in version 1\\.10.*:FutureWarning",
 ]
 log_cli_level = "INFO"
 xfail_strict = true
