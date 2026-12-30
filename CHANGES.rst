@@ -55,6 +55,11 @@ Bugfixes
   parameter, so that calling ``get_feature_names_out`` on a scikit-learn
   :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
   :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
+- :class:`ToFloat` fitted with non-default options (such as ``decimal=","``)
+  now handles a column passed to ``transform`` whose dtype differs from the
+  fitted one. Previously a numeric column raised an error, and a string column
+  was converted to nulls when the transformer had been fitted on numbers.
+  :pr:`2468` by :user:`LolPanda2004 <LolPanda2004>`.
 
 Deprecations
 ------------
