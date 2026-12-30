@@ -92,43 +92,7 @@ name, data type, contents, or according to arbitrary user-provided rules:
 0      297.0     210.0
 1      420.0     297.0
 
-.. dropdown:: The selectors available, by category
-  :color: primary
-
-  **Selectors based on column data types**
-
-  - :func:`~skrub.selectors.numeric`: Select columns with numeric data types (float and integer)
-  - :func:`~skrub.selectors.integer`: Select columns with integer data types
-  - :func:`~skrub.selectors.float`: Select columns with floating-point data types
-  - :func:`~skrub.selectors.has_dtype`: Select columns whose dtype exactly matches one of the provided dtypes
-  - :func:`~skrub.selectors.any_date`: Select columns with date or datetime data types
-  - :func:`~skrub.selectors.categorical`: Select columns with categorical data types
-  - :func:`~skrub.selectors.string`: Select columns with string data types
-  - :func:`~skrub.selectors.object`: Select columns with the ``object`` (pandas) or ``pl.Object`` (polars) dtype
-  - :func:`~skrub.selectors.boolean`: Select columns with boolean data types
-
-  **Selectors based on column content and properties**
-
-  - :func:`~skrub.selectors.cardinality_below`: Select columns with fewer unique
-    values than a threshold
-  - :func:`~skrub.selectors.has_nulls`: Select columns that contain at least one
-    null value
-
-  **Selectors based on column names**
-
-  - :func:`~skrub.selectors.cols`: Select columns explicitly by name
-  - :func:`~skrub.selectors.glob`: Select columns by name using Unix shell-style
-    pattern matching
-  - :func:`~skrub.selectors.regex`: Select columns by name using regular expressions
-
-  **Selectors based on user-defined rules**
-
-  - :func:`~skrub.selectors.filter`: Select columns with a function that is
-    passed the column
-  - :func:`~skrub.selectors.filter_names`: Select columns with a function that is
-    passed the column name
-
-  See :ref:`selectors_ref` for the exhaustive list.
+See :ref:`selectors_ref` for the full list of available selectors.
 
 Combining selectors
 -------------------
