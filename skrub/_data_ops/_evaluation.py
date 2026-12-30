@@ -1187,19 +1187,19 @@ def optuna_suggestion(trial):
 
     def policy(choice_id, display_name, choice):
         name = f"{choice_id}:{display_name}"
+        if isinstance(choice, _choosing.DiscretizedNumericChoice):
+            # sample from the same grid as the scikit-learn backend
+            return trial.suggest_categorical(name, choice.grid.tolist())
         if isinstance(choice, _choosing.BaseNumericChoice):
             if choice.to_int:
                 func = trial.suggest_int
-                default_step = 1
             else:
                 func = trial.suggest_float
-                default_step = None
             return func(
                 name,
                 choice.low,
                 choice.high,
                 log=choice.log,
-                step=getattr(choice, "step", default_step),
             )
         if choice.outcome_names is None:
             outcome_names = list(map(short_repr, choice.outcomes))

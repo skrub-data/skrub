@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from numpy.testing import assert_array_almost_equal, assert_array_equal, assert_raises
 from pandas.testing import assert_frame_equal
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_array
 from sklearn.base import clone
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
@@ -1003,7 +1003,7 @@ invalid_tuples = [
     (np.array([1]), ValueError, r".*incompatible shape.*"),
     (pd.DataFrame([1], dtype="Sparse[int]"), TypeError, r".*sparse Pandas series.*"),
     (pd.Series([1, 2], name="S"), TypeError, r".*Only pandas and polars DataFrames.*"),
-    (csr_matrix([1]), TypeError, r".*Only pandas and polars DataFrames.*"),
+    (csr_array([[1]]), TypeError, r".*Only pandas and polars DataFrames.*"),
 ]
 
 
@@ -1360,3 +1360,54 @@ DropUninformative (1 columns):
         cleaner_output.split("\n"), expected_cleaner_output.split("\n")
     ):
         assert output == expected
+
+
+class _FakeGeometryDtype(pd.api.extensions.ExtensionDtype):
+    # Minimal extension dtype named like the geopandas one. Subclassing an
+    # existing pandas dtype does not work because old pandas versions convert
+    # it back to the parent dtype.
+    name = "geometry"
+    type = object
+
+
+class _FakeGeometryArray(pd.api.extensions.ExtensionArray):
+    # Only the methods needed by the TableVectorizer in the test below.
+    def __init__(self, values):
+        self._data = np.asarray(values, dtype=object)
+
+    @property
+    def dtype(self):
+        return _FakeGeometryDtype()
+
+    def __getitem__(self, item):
+        result = self._data[item]
+        return type(self)(result) if isinstance(result, np.ndarray) else result
+
+    def __len__(self):
+        return len(self._data)
+
+    def isna(self):
+        return pd.isna(self._data)
+
+    def copy(self):
+        return type(self)(self._data.copy())
+
+
+def test_geometry_columns_warning():
+    # Only the dtype name is checked, so a fake dtype named "geometry" is
+    # enough to test the warning without installing geopandas.
+    df = pd.DataFrame(
+        {
+            "city": ["Paris", "Berlin", "Madrid"],
+            "geometry": _FakeGeometryArray(["a", "b", "c"]),
+        }
+    )
+    with pytest.warns(UserWarning, match=r"\['geometry'\] have a 'geometry' dtype"):
+        TableVectorizer().fit_transform(df)
+
+    # No warning when the geometry column is handled by a specific transformer.
+    tv = TableVectorizer(specific_transformers=[("drop", ["geometry"])])
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=".*'geometry' dtype.*")
+        out = tv.fit_transform(df)
+    assert "geometry" not in sbd.column_names(out)

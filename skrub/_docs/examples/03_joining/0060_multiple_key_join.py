@@ -186,4 +186,4 @@ pipeline_hgb.fit(X_train, y_train).score(X_test, y_test)
 # on imprecise and multiple-key correspondences.
 # This is made easy by skrub's |Joiner| transformer.
 #
-# Our final cross-validated accuracy score is 0.55.
+# Our final accuracy score on the held-out test set is 0.55.
