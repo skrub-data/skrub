@@ -55,6 +55,11 @@ Bugfixes
   parameter, so that calling ``get_feature_names_out`` on a scikit-learn
   :class:`~sklearn.pipeline.Pipeline` containing them no longer fails.
   :pr:`2492` by :user:`Mann <m4nn2609-dot>`.
+- :class:`TableReport` no longer raises a ``TypeError`` when the dataframe
+  contains a decimal column (polars ``Decimal`` or pandas ``ArrowDtype``
+  decimal): the values are now converted to floats before computing the
+  histogram.
+  :pr:`2449` by :user:`Joey Tan <JoeyTan21>`.
 
 Deprecations
 ------------
