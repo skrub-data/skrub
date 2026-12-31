@@ -29,7 +29,7 @@ We study the case of predicting wages using the
     :class:`~skrub.DatetimeEncoder`
 
 .. |StringEncoder| replace::
-    :class:`skrub.StringEncoder`
+    :class:`~skrub.StringEncoder`
 
 .. |HGBR| replace::
     :class:`~sklearn.ensemble.HistGradientBoostingRegressor`
@@ -259,12 +259,11 @@ print(f"mean fit time: {np.mean(results['fit_time']):.3f} seconds")
 # ``Categorical`` dtype (as opposed to string for example), so that they can be
 # recognized by the |HGBR|.
 #
-# The second change replaces the |GapEncoder| with a |MinHashEncoder|.
-# The |GapEncoder| is a topic model.
-# It produces interpretable embeddings in a vector space where distances are meaningful,
-# which is great for interpretation and necessary for some downstream supervised
-# learners such as linear models. However fitting the topic model is costly in
-# computation time and memory. The |MinHashEncoder| produces features that are not easy
+# The second change replaces the |StringEncoder| with a |MinHashEncoder|.
+# The |StringEncoder| is a small LLM-based model.
+# It can produce complex and flexible embeddings in a vector space where distances are meaningful,
+# however fitting the model is costly in computation time and memory.
+# The |MinHashEncoder| produces features that are not easy
 # to interpret, but that decision trees can efficiently use to test for the occurrence
 # of particular character n-grams (more details are provided in its documentation).
 # Therefore it can be a faster and very effective alternative, when the supervised
@@ -289,14 +288,14 @@ print(f"mean fit time: {np.mean(results['fit_time']):.3f} seconds")
 
 # %%
 # We can see that this new pipeline achieves a similar score but is fitted much faster.
-# This is mostly due to replacing |GapEncoder| with |MinHashEncoder| (however this makes
+# This is mostly due to replacing |StringEncoder| with |MinHashEncoder| (however this makes
 # the features less interpretable).
 
 # %%
 # Feature importances in the statistical model
 # --------------------------------------------
 #
-# As we just saw, we can fit a |MinHashEncoder| faster than a |GapEncoder|. However, the
+# Other use cases can justify using other Skrub encoders. For example, the
 # |GapEncoder| has a crucial advantage: each dimension of its output space is associated
 # with a topic which can be inspected and interpreted.
 # In this section, after training a regressor, we will plot the feature importances.
