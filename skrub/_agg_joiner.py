@@ -398,8 +398,13 @@ class AggJoiner(TransformerMixin, SkrubBaseEstimator):
         result = sbd.set_column_names(result, self.all_outputs_)
         return result
 
-    def get_feature_names_out(self):
+    def get_feature_names_out(self, input_features=None):
         """Get output feature names for transformation.
+
+        Parameters
+        ----------
+        input_features : array-like of str or None, default=None
+            Ignored.
 
         Returns
         -------
@@ -604,8 +609,13 @@ class AggTarget(TransformerMixin, SkrubBaseEstimator):
         result = sbd.set_column_names(result, self.all_outputs_)
         return result
 
-    def get_feature_names_out(self):
+    def get_feature_names_out(self, input_features=None):
         """Get output feature names for transformation.
+
+        Parameters
+        ----------
+        input_features : array-like of str or None, default=None
+            Ignored.
 
         Returns
         -------

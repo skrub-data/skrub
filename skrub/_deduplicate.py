@@ -48,7 +48,7 @@ def _compute_ngram_distance(
         )
     )
 
-    distance_mat = pdist(encoded.todense(), metric="euclidean")
+    distance_mat = pdist(encoded.toarray(), metric="euclidean")
     return distance_mat
 
 
@@ -184,8 +184,8 @@ def deduplicate(
 
     Returns
     -------
-    list of str
-       The deduplicated data.
+    pandas.Series
+        The deduplicated values, indexed by the original values.
 
     See Also
     --------

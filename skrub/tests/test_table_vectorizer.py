@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from numpy.testing import assert_array_almost_equal, assert_array_equal, assert_raises
 from pandas.testing import assert_frame_equal
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_array
 from sklearn.base import clone
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
@@ -1003,7 +1003,7 @@ invalid_tuples = [
     (np.array([1]), ValueError, r".*incompatible shape.*"),
     (pd.DataFrame([1], dtype="Sparse[int]"), TypeError, r".*sparse Pandas series.*"),
     (pd.Series([1, 2], name="S"), TypeError, r".*Only pandas and polars DataFrames.*"),
-    (csr_matrix([1]), TypeError, r".*Only pandas and polars DataFrames.*"),
+    (csr_array([[1]]), TypeError, r".*Only pandas and polars DataFrames.*"),
 ]
 
 

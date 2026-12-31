@@ -28,6 +28,8 @@ class Matching(SkrubBaseEstimator):
         self.metric = metric
 
     def fit(self, aux):
+        if sparse.issparse(aux):
+            aux = sparse.csr_array(aux)
         self.aux_ = aux
         self.neighbors_ = NearestNeighbors(n_neighbors=1, metric=self.metric).fit(aux)
         return self

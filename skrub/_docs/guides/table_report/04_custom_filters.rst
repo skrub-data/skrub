@@ -1,5 +1,6 @@
 .. |TableReport| replace:: :class:`~skrub.TableReport`
 
+.. _user_guide_table_report_filters:
 
 How to define custom filters for the TableReport
 ================================================
