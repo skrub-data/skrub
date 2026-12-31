@@ -215,8 +215,6 @@ vectorizer.all_processing_steps_["date_first_hired"]
 
 vectorizer.all_processing_steps_["department"]
 
-# %%
-
 
 # %%
 # A simple Pipeline for tabular data
@@ -365,8 +363,7 @@ plt.show()
 # larger cardinality, as illustrated in a scikit-learn `example
 # <https://scikit-learn.org/dev/auto_examples/inspection/plot_permutation_importance.html#sphx-glr-auto-examples-inspection-plot-permutation-importance-py>`_.
 # In general we should prefer |permutation importances|, but it is a slower method.
-
-# %%
+#
 # Conclusion
 # ----------
 #
